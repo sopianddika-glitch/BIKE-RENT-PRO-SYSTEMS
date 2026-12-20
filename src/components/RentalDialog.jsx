@@ -133,7 +133,7 @@ export default function RentalDialog({
   };
 
   return (
-    <dialog ref={dialogRef} aria-labelledby="rental-dialog-title" aria-busy={submitting} className="audit-modal max-w-4xl overflow-hidden" onCancel={(event) => { event.preventDefault(); if (!submittingRef.current) onClose(); }}>
+    <dialog ref={dialogRef} aria-labelledby="rental-dialog-title" aria-busy={submitting} className="audit-modal max-w-3xl overflow-hidden" onCancel={(event) => { event.preventDefault(); if (!submittingRef.current) onClose(); }}>
       <form onSubmit={submit} className="flex max-h-[90dvh] min-w-0 flex-col">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
           <div>
@@ -156,7 +156,7 @@ export default function RentalDialog({
           })}
         </ol>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
           {step === 1 ? (
             <div className="space-y-4">
               <div className="flex flex-col gap-3 sm:flex-row">
@@ -172,12 +172,12 @@ export default function RentalDialog({
                   {filteredBikes.map((bike) => {
                     const selected = selectedIds.has(bike.id);
                     return (
-                      <button key={bike.id} type="button" onClick={() => toggleBike(bike.id)} aria-pressed={selected} aria-label={`${selected ? 'Batalkan pilihan' : 'Pilih'} ${bike.number} / ${bike.type}`} className={`relative min-h-32 rounded-md border p-4 text-left transition ${selected ? 'border-cyan-500 bg-cyan-50 ring-2 ring-cyan-100' : 'border-slate-200 bg-white hover:border-cyan-300 hover:bg-slate-50'}`}>
+                      <button key={bike.id} type="button" onClick={() => toggleBike(bike.id)} aria-pressed={selected} aria-label={`${selected ? 'Batalkan pilihan' : 'Pilih'} ${bike.number} / ${bike.type}`} className={`relative min-h-[112px] rounded-lg border p-3.5 text-left transition sm:p-4 ${selected ? 'border-cyan-500 bg-cyan-50 ring-2 ring-cyan-100' : 'border-slate-200 bg-white hover:border-cyan-300 hover:bg-slate-50'}`}>
                         <span className={`absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-md border ${selected ? 'border-cyan-700 bg-cyan-700 text-white' : 'border-slate-300 bg-white text-transparent'}`}><Check size={14} /></span>
                         <Bike size={19} className={selected ? 'text-cyan-700' : 'text-slate-500'} />
-                        <p className="mt-3 font-black text-slate-950">{bike.number}</p>
-                        <p className="mt-1 truncate text-xs font-semibold text-slate-600">{bike.type}</p>
-                        <p className="mt-3 text-sm font-black text-emerald-700">{bike.dailyRate == null ? 'Rate rental unit belum diatur.' : `${formatCurrency(bike.dailyRate)} / hari`}</p>
+                        <p className="mt-2 font-black text-slate-950">{bike.number}</p>
+                        <p className="mt-0.5 truncate text-xs font-semibold text-slate-600">{bike.type}</p>
+                        <p className="mt-2 text-xs font-black text-emerald-700 sm:text-sm">{bike.dailyRate == null ? 'Rate belum diatur' : `${formatCurrency(bike.dailyRate)} / hari`}</p>
                       </button>
                     );
                   })}
@@ -189,7 +189,11 @@ export default function RentalDialog({
           ) : null}
 
           {step === 2 ? (
-            <div className="mx-auto grid max-w-2xl gap-4 sm:grid-cols-2">
+            <div className="mx-auto grid max-w-3xl gap-3 sm:grid-cols-2">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 sm:col-span-2">
+                <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-wide text-slate-500">Unit dipilih</p><p className="mt-1 truncate text-sm font-black text-slate-950">{selectedBikes.map((bike) => bike.number).join(' · ')}</p></div>
+                <span className="shrink-0 rounded-md bg-slate-950 px-2.5 py-1.5 text-xs font-black text-white">{selectedBikes.length} unit</span>
+              </div>
               <div className="sm:col-span-2"><label htmlFor="bulk-rental-customer" className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-slate-600">Nama Tamu</label><div className="relative"><UserRound size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input id="bulk-rental-customer" type="text" value={form.customerName} onChange={(event) => onChange('customerName', event.target.value)} placeholder="Nama penyewa" className="w-full rounded-md border border-slate-200 py-3 pl-10 pr-3 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div></div>
               <div><label htmlFor="bulk-rental-contact" className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-slate-600">Kontak</label><div className="relative"><Phone size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input id="bulk-rental-contact" type="tel" value={form.customerContact} onChange={(event) => onChange('customerContact', event.target.value)} placeholder="Nomor telepon" className="w-full rounded-md border border-slate-200 py-3 pl-10 pr-3 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div></div>
               <div><label htmlFor="bulk-rental-date" className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-slate-600">Tanggal Sewa</label><div className="relative"><CalendarDays size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input id="bulk-rental-date" type="date" value={form.date} onChange={(event) => onChange('date', event.target.value)} className="w-full rounded-md border border-slate-200 py-3 pl-10 pr-3 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div></div>
@@ -223,11 +227,11 @@ export default function RentalDialog({
           {localError || error ? <p className="mt-4 rounded-md bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800" role="alert">{localError || error}</p> : null}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:px-6">
+        <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-white px-3 py-3 sm:px-5">
           {step === 1 ? <button type="button" disabled={submitting} onClick={onClose} className="rounded-md px-3 py-2.5 text-xs font-black text-slate-700 hover:bg-slate-100">Batal</button> : <button type="button" disabled={submitting} onClick={() => { setLocalError(''); setStep((current) => Math.max(1, current - 1)); }} className="inline-flex items-center gap-2 rounded-md px-3 py-2.5 text-xs font-black text-slate-700 hover:bg-slate-100"><ArrowLeft size={15} /> Kembali</button>}
           <div className="flex items-center gap-3">
             <span className="hidden text-xs font-bold text-slate-600 sm:inline">{selectedBikes.length} unit dipilih</span>
-            {step < 3 ? <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-md bg-slate-950 px-4 py-3 text-xs font-black text-white transition hover:bg-cyan-800">{step === 1 ? 'Lanjut ke Pelanggan' : 'Tinjau Transaksi'} <ArrowRight size={15} /></button> : <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-3 text-xs font-black text-white transition hover:bg-emerald-800"><CheckCircle2 size={16} /> Aktifkan {selectedBikes.length} Unit</button>}
+            {step < 3 ? <button type="submit" disabled={submitting} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-slate-950 px-3 py-3 text-xs font-black text-white transition hover:bg-cyan-800 sm:px-4">{step === 1 ? 'Lanjut ke Pelanggan' : 'Tinjau Transaksi'} <ArrowRight size={15} /></button> : <button type="submit" disabled={submitting} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-emerald-700 px-3 py-3 text-xs font-black text-white transition hover:bg-emerald-800 sm:px-4"><CheckCircle2 size={16} /> Aktifkan {selectedBikes.length} Unit</button>}
           </div>
         </div>
       </form>

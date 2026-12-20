@@ -44,6 +44,7 @@ export default function FleetPage({ activeRentals, now, dueSoonHours, bikes, bik
   };
 
   const rentalsByBike = useMemo(() => new Map(activeRentals.map(({ bike, transaction }) => [bike.id, transaction])), [activeRentals]);
+  const statusCounts = useMemo(() => Object.fromEntries(BIKE_STATUSES.map((status) => [status, bikes.filter((bike) => bike.status === status).length])), [bikes]);
   const filteredBikes = useMemo(() => {
     const query = normalizeText(search);
     return bikes.filter((bike) => {
@@ -91,23 +92,34 @@ export default function FleetPage({ activeRentals, now, dueSoonHours, bikes, bik
 
   return (
     <div className="space-y-4">
-      <section className="flex flex-col gap-2.5 rounded-lg border border-slate-200 bg-white p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
-          <div className="relative min-w-0 flex-1 lg:max-w-md">
-            <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Cari armada" placeholder="Cari nomor unit, tipe, atau catatan" className="w-full rounded-md border border-slate-200 py-3 pl-10 pr-3 text-sm font-bold outline-none transition focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" />
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {BIKE_STATUSES.map((status) => (
+          <button key={status} type="button" onClick={() => setStatusFilter(status)} aria-pressed={statusFilter === status} className={`group min-w-0 rounded-lg border p-3 text-left transition ${statusFilter === status ? 'border-slate-950 bg-slate-950 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-950 hover:border-slate-300'}`}>
+            <p className={`text-[10px] font-black uppercase tracking-[0.12em] ${statusFilter === status ? 'text-slate-300' : 'text-slate-500'}`}>{STATUS_META[status].label}</p>
+            <p className="mt-1 text-xl font-black tabular-nums">{statusCounts[status]}</p>
+          </button>
+        ))}
+      </section>
+
+      <section className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative min-w-0 flex-1 lg:max-w-md">
+              <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Cari armada" placeholder="Cari nomor unit, tipe, atau catatan" className="w-full rounded-md border border-slate-200 py-2.5 pl-10 pr-3 text-sm font-bold outline-none transition focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" />
+            </div>
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Filter status armada">
+              {filters.map((filter) => (
+                <button key={filter.id} type="button" onClick={() => setStatusFilter(filter.id)} aria-pressed={statusFilter === filter.id} className={`shrink-0 rounded-md px-2.5 py-2 text-xs font-black transition ${statusFilter === filter.id ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>{filter.label}</button>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Filter status armada">
-            {filters.map((filter) => (
-              <button key={filter.id} type="button" onClick={() => setStatusFilter(filter.id)} aria-pressed={statusFilter === filter.id} className={`shrink-0 rounded-md px-2 py-1.5 text-xs font-black transition ${statusFilter === filter.id ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>{filter.label}</button>
-            ))}
-          </div>
+          <button type="button" onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-md bg-cyan-700 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-cyan-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-100"><Plus size={17} /> Tambah Unit</button>
         </div>
-        <button type="button" onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-md bg-cyan-700 px-4 py-3 text-sm font-black text-white transition hover:bg-cyan-800"><Plus size={17} /> Tambah Unit</button>
       </section>
 
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5">
           <div><h2 className="text-sm font-black text-slate-950">Katalog Armada</h2><p className="mt-1 text-xs font-semibold text-slate-500">{filteredBikes.length} dari {bikes.length} unit</p></div>
           <span className="text-[11px] font-black uppercase tracking-[0.14em] text-slate-600">Kontrol langsung</span>
         </div>
@@ -118,7 +130,7 @@ export default function FleetPage({ activeRentals, now, dueSoonHours, bikes, bik
               <tbody role="rowgroup" className="divide-y divide-slate-100">
                 {filteredBikes.map((bike) => (
                   <tr role="row" key={bike.id} className="transition hover:bg-slate-50">
-                    <td role="cell" data-label="Unit" className="px-5 py-4"><div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-md bg-slate-100 text-slate-700"><Bike size={17} /></div><div><span className="font-black text-slate-950">{bike.number}</span><RentalTimingInfo transaction={rentalsByBike.get(bike.id)} now={now} dueSoonHours={dueSoonHours} compact /></div></div></td>
+                    <td role="cell" data-label="Unit" className="px-5 py-4"><div className="flex items-center gap-3"><div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ${STATUS_META[bike.status].iconClass} ${STATUS_META[bike.status].borderClass}`}><Bike size={18} /></div><div className="min-w-0"><span className="font-black text-slate-950">{bike.number}</span><RentalTimingInfo transaction={rentalsByBike.get(bike.id)} now={now} dueSoonHours={dueSoonHours} compact /></div></div></td>
                     <td role="cell" data-label="Tipe & Catatan" className="px-5 py-4"><p className="text-sm font-black text-slate-800">{bike.type}</p><p className="mt-1 max-w-[360px] [overflow-wrap:anywhere] text-xs font-semibold text-slate-500">{bike.note || 'Tanpa catatan'}</p></td>
                     <td role="cell" data-label="Rate Harian" className="px-5 py-4"><p className="text-sm font-black text-emerald-700">{bike.dailyRate == null ? 'Belum diatur' : `${formatCurrency(bike.dailyRate)} / hari`}</p><p className="mt-1 text-[11px] font-bold text-slate-600">½ hari: {bike.halfDayRate == null ? 'Belum diatur' : formatCurrency(bike.halfDayRate)}</p><p className="mt-1 text-[11px] font-bold text-slate-600">Modal / hari: {bike.dailyCost == null ? 'Belum diatur' : formatCurrency(bike.dailyCost)}</p>{bike.rateHistory?.length ? <details className="mt-2 text-xs"><summary className="cursor-pointer font-bold text-cyan-800">Riwayat Rate</summary>{bike.rateHistory.map((event, index) => <p key={index} className="mt-2">{formatRentalDateTime(event.changedAt)} · Harian {event.previous?.dailyRate == null ? 'Belum diatur' : formatCurrency(event.previous.dailyRate)} → {event.next.dailyRate == null ? 'Belum diatur' : formatCurrency(event.next.dailyRate)} · ½ hari {event.previous?.halfDayRate == null ? 'Belum diatur' : formatCurrency(event.previous.halfDayRate)} → {event.next.halfDayRate == null ? 'Belum diatur' : formatCurrency(event.next.halfDayRate)}</p>)}</details> : null}</td>
                     <td role="cell" data-label="Status" className="px-5 py-4"><select value={bike.status} onChange={(event) => onStatusChange(bike.id, event.target.value)} aria-label={`Status ${bike.number}`} className="rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-700 outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100">{BIKE_STATUSES.map((status) => <option key={status} value={status} disabled={status === 'disewa' && bike.status !== 'disewa'}>{status === 'disewa' && bike.status !== 'disewa' ? 'Disewa (via Rental)' : STATUS_META[status].selectLabel}</option>)}</select></td>

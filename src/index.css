@@ -130,6 +130,17 @@ button {
     padding-inline: clamp(0.625rem, 1.15vw, 1.25rem);
   }
 
+  @media (min-width: 768px) {
+    .responsive-table tbody tr {
+      transition: background-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .responsive-table tbody tr:hover {
+      background: #f8fafc;
+      box-shadow: inset 3px 0 0 #0891b2;
+    }
+  }
+
   @media (max-width: 767px) {
     .responsive-table,
     .responsive-table tbody,

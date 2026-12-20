@@ -20,10 +20,10 @@ import ExtensionRateSettings from '../components/ExtensionRateSettings.jsx';
 import { formatCurrency } from '../lib/formatters.js';
 
 const tabs = [
-  { id: 'pricing', label: 'Harga & Modal', icon: WalletCards },
-  { id: 'operations', label: 'Bisnis & Workflow', icon: Workflow },
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'data', label: 'Data & Backup', icon: Database },
+  { id: 'pricing', label: 'Harga & Modal', icon: WalletCards, description: 'Tarif rental dan modal' },
+  { id: 'operations', label: 'Bisnis & Workflow', icon: Workflow, description: 'Identitas dan durasi sewa' },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, description: 'Pilihan ringkasan utama' },
+  { id: 'data', label: 'Data & Backup', icon: Database, description: 'Cadangan dan pemulihan data' },
 ];
 
 const dashboardOptions = [
@@ -36,9 +36,12 @@ const dashboardOptions = [
 
 function Toggle({ checked, label, description, onChange }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 last:border-0">
-      <span><span className="block text-sm font-black text-slate-900">{label}</span><span className="mt-1 block text-xs font-semibold leading-5 text-slate-500">{description}</span></span>
-      <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition focus-visible:ring-4 focus-visible:ring-cyan-100 ${checked ? 'bg-cyan-700' : 'bg-slate-300'}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${checked ? 'left-1 translate-x-5' : 'left-1'}`} /></button>
+    <div className="flex min-h-[72px] items-center justify-between gap-3 border-b border-slate-100 px-3 py-3 last:border-0 sm:px-5">
+      <span className="min-w-0 flex-1"><span className="block text-sm font-black leading-5 text-slate-900">{label}</span><span className="mt-1 block text-xs font-semibold leading-4 text-slate-500">{description}</span></span>
+      <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="flex h-11 w-[68px] shrink-0 items-center justify-end rounded-lg px-2 outline-none transition focus-visible:ring-4 focus-visible:ring-cyan-100" title={checked ? 'Aktif' : 'Nonaktif'}>
+        <span className={`relative h-6 w-11 rounded-full transition ${checked ? 'bg-cyan-700' : 'bg-slate-300'}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${checked ? 'left-1 translate-x-5' : 'left-1'}`} /></span>
+        <span className="sr-only">{checked ? 'Aktif' : 'Nonaktif'}</span>
+      </button>
     </div>
   );
 }
@@ -124,8 +127,8 @@ export default function SettingsPage({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 sm:flex" role="tablist" aria-label="Kategori pengaturan"
+    <div className="space-y-4 xl:grid xl:grid-cols-[240px_minmax(0,1fr)] xl:items-start xl:gap-5 xl:space-y-0">
+      <aside className="rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm xl:sticky xl:top-[84px]" role="tablist" aria-label="Kategori pengaturan"
         onKeyDown={(event) => {
           const index = tabs.findIndex(({ id }) => id === activeView);
           const nextIndex = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
@@ -136,13 +139,25 @@ export default function SettingsPage({
           document.getElementById(`settings-tab-${next}`)?.focus();
         }}
       >
-        {tabs.map(({ id, label, icon: Icon }) => <button key={id} id={`settings-tab-${id}`} type="button" role="tab" tabIndex={activeView === id ? 0 : -1} aria-selected={activeView === id} aria-controls={`settings-panel-${id}`} onClick={() => setActiveView(id)} className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-black transition sm:px-3 ${activeView === id ? 'bg-white text-cyan-700 shadow-sm ring-1 ring-slate-200/70' : 'text-slate-600 hover:bg-white/60 hover:text-slate-950'}`}><Icon size={16} /> {label}</button>)}
-      </div>
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-1">
+          {tabs.map(({ id, label, description, icon: Icon }) => (
+            <button key={id} id={`settings-tab-${id}`} type="button" role="tab" tabIndex={activeView === id ? 0 : -1} aria-selected={activeView === id} aria-controls={`settings-panel-${id}`} onClick={() => setActiveView(id)} className={`flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition xl:min-h-[68px] xl:px-3 ${activeView === id ? 'bg-slate-950 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'}`}>
+              <span className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-md xl:flex ${activeView === id ? 'bg-cyan-600 text-white' : 'bg-slate-100 text-slate-600'}`}><Icon size={17} /></span>
+              <span className="min-w-0 flex-1"><span className="block text-xs font-black leading-5 xl:text-sm"><Icon size={15} className="mr-1.5 inline xl:hidden" />{label}</span><span className={`mt-0 hidden text-[11px] font-semibold leading-4 xl:block ${activeView === id ? 'text-slate-300' : 'text-slate-500'}`}>{description}</span></span>
+            </button>
+          ))}
+        </div>
+      </aside>
 
       <div key={activeView} id={`settings-panel-${activeView}`} role="tabpanel" aria-labelledby={`settings-tab-${activeView}`}>
 
       {activeView === 'pricing' ? (
         <div className="space-y-4">
+          <header className="rounded-lg border border-slate-200 bg-white px-5 py-4 shadow-sm">
+            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-cyan-700">Pengaturan tarif</p>
+            <h2 className="mt-1 text-lg font-black text-slate-950">Harga & Modal</h2>
+            <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">Kelola referensi harga lama, tarif perpanjangan, dan tipe armada baru.</p>
+          </header>
           <details className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-black text-slate-950 transition hover:bg-slate-50">
               <span>Referensi Harga Lama per Tipe</span>
@@ -178,6 +193,11 @@ export default function SettingsPage({
 
       {activeView === 'operations' ? (
         <div className="grid gap-5 xl:grid-cols-2">
+          <header className="rounded-lg border border-slate-200 bg-white px-5 py-4 shadow-sm xl:col-span-2">
+            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-cyan-700">Pengaturan bisnis</p>
+            <h2 className="mt-1 text-lg font-black text-slate-950">Bisnis & Workflow</h2>
+            <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">Atur identitas usaha, format nomor, dan batas operasional rental.</p>
+          </header>
           <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
             <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4"><div className="flex h-10 w-10 items-center justify-center rounded-md bg-cyan-50 text-cyan-700"><Building2 size={18} /></div><div><h2 className="text-sm font-black text-slate-950">Identitas Operasional</h2><p className="mt-1 text-xs font-semibold text-slate-500">Ditampilkan pada navigasi untuk konteks tim</p></div></div>
             <div className="grid gap-4 p-5 sm:grid-cols-2">
@@ -220,6 +240,11 @@ export default function SettingsPage({
 
       {activeView === 'dashboard' ? (
         <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
+          <header className="rounded-lg border border-slate-200 bg-white px-5 py-4 shadow-sm xl:col-span-2">
+            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-cyan-700">Tampilan ringkasan</p>
+            <h2 className="mt-1 text-lg font-black text-slate-950">Pengaturan Dashboard</h2>
+            <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">Pilih periode awal dan informasi yang ditampilkan kepada operator.</p>
+          </header>
           <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex h-11 w-11 items-center justify-center rounded-md bg-cyan-50 text-cyan-700"><LayoutDashboard size={21} /></div><h2 className="mt-4 text-base font-black text-slate-950">Perilaku Dashboard</h2><p className="mt-2 text-sm font-semibold leading-6 text-slate-500">Atur fokus analisis tanpa mengubah atau menghapus data sumber.</p>
             <div className="mt-5 space-y-4">
@@ -228,7 +253,7 @@ export default function SettingsPage({
             </div>
           </section>
           <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-100 px-5 py-4"><h2 className="text-base font-black text-slate-950">Widget yang Ditampilkan</h2><p className="mt-1 text-xs font-semibold text-slate-500">Perubahan langsung diterapkan pada Dashboard</p></div>
+            <div className="border-b border-slate-100 px-3 py-4 sm:px-5"><h2 className="text-base font-black text-slate-950">Widget yang Ditampilkan</h2><p className="mt-1 text-xs font-semibold leading-5 text-slate-500">Perubahan langsung diterapkan pada Dashboard</p></div>
             {dashboardOptions.map((option) => <Toggle key={option.field} checked={systemSettings[option.field]} label={option.label} description={option.description} onChange={(checked) => onSettingChange(option.field, checked)} />)}
           </section>
         </div>
@@ -236,6 +261,11 @@ export default function SettingsPage({
 
       {activeView === 'data' ? (
         <div className="grid gap-5 lg:grid-cols-2">
+          <header className="rounded-lg border border-slate-200 bg-white px-5 py-4 shadow-sm lg:col-span-2">
+            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-cyan-700">Keamanan data</p>
+            <h2 className="mt-1 text-lg font-black text-slate-950">Data & Backup</h2>
+            <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">Cadangkan, impor, tinjau kesehatan, atau pulihkan data aplikasi.</p>
+          </header>
           <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><div className="flex h-11 w-11 items-center justify-center rounded-md bg-cyan-50 text-cyan-700"><Database size={21} /></div><h2 className="mt-4 text-base font-black text-slate-950">Backup Operasional Lengkap</h2><p className="mt-2 text-sm font-semibold leading-6 text-slate-500">Mencakup armada, transaksi, waktu rental, riwayat unit dan perpanjangan, tarif, serta pengaturan sistem.</p><div className="mt-4 grid grid-cols-2 border-y border-slate-100 py-4"><div><p className="text-2xl font-black text-slate-950">{bikes.length}</p><p className="mt-1 text-xs font-semibold text-slate-500">unit armada</p></div><div><p className="text-2xl font-black text-slate-950">{transactions.length}</p><p className="mt-1 text-xs font-semibold text-slate-500">transaksi</p></div></div><div className="mt-5 flex flex-col gap-2 sm:flex-row"><button type="button" disabled={Boolean(readError)} onClick={() => onExport()} className="inline-flex flex-1 items-center justify-center gap-2 rounded-md bg-slate-950 px-4 py-3 text-xs font-black text-white"><Download size={16} /> Unduh Backup</button><button type="button" disabled={Boolean(readError) || replacementBusy} onClick={() => fileInput.current?.click()} className="inline-flex flex-1 items-center justify-center gap-2 rounded-md bg-cyan-50 px-4 py-3 text-xs font-black text-cyan-700 ring-1 ring-cyan-200"><Upload size={16} /> Impor Backup</button><input ref={fileInput} hidden aria-label="File backup" type="file" accept="application/json,.json" onChange={(event) => { if (event.target.files[0]) void previewReplacement(event.target.files[0]); }} /></div><p className="mt-3 text-xs leading-5 text-slate-600">File backup dapat memuat nama dan kontak tamu. Simpan di lokasi dengan akses terbatas.</p>{replacementError && !replacement ? <p role="alert" className="mt-3 text-sm font-bold text-rose-700">{replacementError}</p> : null}</section>
 
           <section className={`rounded-lg border bg-white p-5 shadow-sm ${dataHealth.issueCount ? 'border-amber-200' : 'border-emerald-200'}`}><div className={`flex h-11 w-11 items-center justify-center rounded-md ${dataHealth.issueCount ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{dataHealth.issueCount ? <AlertTriangle size={21} /> : <ShieldCheck size={21} />}</div><h2 className="mt-4 text-base font-black text-slate-950">Kesehatan Data</h2><p className="mt-2 text-sm font-semibold leading-6 text-slate-500">{dataHealth.issueCount ? `${dataHealth.issueCount} hal perlu ditinjau sebelum data dibagikan.` : 'Struktur data utama konsisten dan siap digunakan.'}</p><div className="mt-4 divide-y divide-slate-100 border-y border-slate-100"><div className="flex justify-between py-3 text-xs font-bold text-slate-600"><span>Nomor unit duplikat</span><strong className="text-slate-950">{dataHealth.duplicateUnitNumbers}</strong></div><div className="flex justify-between py-3 text-xs font-bold text-slate-600"><span>Rental aktif tanpa unit</span><strong className="text-slate-950">{dataHealth.orphanRentalTransactions}</strong></div><div className="flex justify-between gap-3 py-3 text-xs font-bold text-slate-600"><span>Konflik status rental aktif</span><strong className="text-slate-950">{dataHealth.activeRentalConflicts}</strong></div><div className="flex justify-between py-3 text-xs font-bold text-slate-600"><span>Tarif bermargin negatif</span><strong className="text-slate-950">{dataHealth.negativeMarginTypes}</strong></div></div></section>
