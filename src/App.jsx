@@ -19,7 +19,7 @@ import {
   normalizeTransaction,
 } from './lib/domain.js';
 import { normalizeText } from './lib/formatters.js';
-import { makeDemoData, parseBackup, readOperations } from './lib/operations.js';
+import { makeDemoData, parseBackup } from './lib/operations.js';
 import useOperations from './lib/useOperations.js';
 import { getSwitchActivities, getReplacementBikes, switchRentalUnit } from './lib/unitSwitch.js';
 import { createRentalTiming, getReturnTiming, isRentalClosed, toDateTimeInput } from './lib/rentalDuration.js';
@@ -49,9 +49,10 @@ const getInitialPage = () => {
   return Object.hasOwn(pageMeta, page) ? page : 'dashboard';
 };
 
-export default function App() {
+export default function App({ user, initial, logout }) {
   const [activePage, setActivePage] = useState(getInitialPage);
-  const { bikes, transactions, rentalRates, systemSettings: savedSettings, storageError, readError, demo, update: updateOperations } = useOperations();
+  const operations = useOperations(user.id, initial);
+  const { bikes, transactions, rentalRates, systemSettings: savedSettings, storageError, readError, demo, update: updateOperations } = operations;
   const [settingDrafts, setSettingDrafts] = useState({});
   const [rateDrafts, setRateDrafts] = useState({});
   const systemSettings = useMemo(() => ({ ...savedSettings, ...Object.fromEntries(Object.entries(settingDrafts).map(([field, draft]) => [field, draft.value])) }), [savedSettings, settingDrafts]);
@@ -393,7 +394,7 @@ export default function App() {
 
   const handleExportData = (expectedRevision) => {
     try {
-      const { revision, bikes, transactions, rentalRates, systemSettings, demo } = readOperations();
+      const { revision, bikes, transactions, rentalRates, systemSettings, demo } = operations;
       if (expectedRevision != null && revision !== expectedRevision) throw new Error('Data berubah. Buka kembali pratinjau untuk mengunduh backup terbaru.');
       const payload = JSON.stringify({ schemaVersion: 7, exportedAt: new Date().toISOString(), bikes, transactions, rentalRates, systemSettings, demo }, null, 2);
       const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
@@ -412,7 +413,7 @@ export default function App() {
 
   const prepareReplacement = async (file) => {
     const data = file ? parseBackup(JSON.parse(await file.text())) : makeDemoData();
-    const { revision, bikes, transactions } = readOperations();
+    const { revision, bikes, transactions } = operations;
     return { data, revision, existingUnits: bikes.length, existingTransactions: transactions.length, filename: file?.name };
   };
 
@@ -431,7 +432,7 @@ export default function App() {
   const meta = pageMeta[activePage];
 
   return (
-    <AppShell activePage={activePage} onNavigate={navigateTo} pageTitle={meta.title} pageSubtitle={meta.subtitle} notice={notice} systemSettings={systemSettings} storageError={storageError} demo={demo}>
+    <AppShell user={user} logout={logout} activePage={activePage} onNavigate={navigateTo} pageTitle={meta.title} pageSubtitle={meta.subtitle} notice={notice} systemSettings={systemSettings} storageError={storageError} demo={demo}>
       {activePage === 'dashboard' ? <DashboardPage now={now} dueSoonHours={systemSettings.dueSoonHours} stats={stats} fleetOverview={fleetOverview} systemSettings={systemSettings} dateFilter={dateFilter} recentTransactions={recentTransactions} activeRentals={activeRentals} onNavigate={navigateTo} onStartRental={handleStartRental} onReturnBike={handleReturnBike} /> : null}
       {activePage === 'rental' ? <RentalPage now={now} settings={systemSettings} onExtendRental={handleExtendRental} bikes={bikes} transactions={transactions} onSwitchUnit={handleSwitchUnit} availableBikes={availableBikes} activeRentals={activeRentals} form={rentalForm} error={rentalError} getRate={getRate} openRequest={rentalDialogRequest} onOpenRequestHandled={() => setRentalDialogRequest(false)} onChange={handleRentalChange} onSubmit={handleCreateRental} onReturnBike={handleReturnBike} onReturnBikes={handleReturnBikes} onNavigate={navigateTo} /> : null}
       {activePage === 'fleet' ? <FleetPage now={now} dueSoonHours={systemSettings.dueSoonHours} activeRentals={activeRentals} bikes={bikes} bikeTypes={bikeTypes} suggestedUnitNumber={suggestedUnitNumber} onSaveBike={handleSaveBike} onDeleteBike={handleDeleteBike} onStatusChange={handleStatusChange} /> : null}

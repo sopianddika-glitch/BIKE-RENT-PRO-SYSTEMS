@@ -1,48 +1,38 @@
 import { useCallback, useEffect, useState } from 'react';
-import { STORAGE_SYNC_ERROR } from './revisionFence.js';
-import { initialSystemSettings } from '../data/seed.js';
-import { OPERATIONS_KEY, readOperations, STORAGE_READ_ERROR, STORAGE_WRITE_ERROR, updateOperations } from './operations.js';
+import { requestOperations } from './cloud.js';
+import { saveGuest } from './guest.js';
 
-const emptySnapshot = { bikes: [], transactions: [], rentalRates: {}, systemSettings: initialSystemSettings, demo: false };
-
-const readSnapshot = () => {
-  try {
-    return { snapshot: readOperations(), readError: '' };
-  } catch (error) {
-    return { snapshot: null, readError: error.message };
-  }
-};
-
-export default function useOperations() {
-  const [data, setData] = useState(readSnapshot);
-  const [writeError, setWriteError] = useState('');
-  useEffect(() => {
-    const refresh = (event) => {
-      if (event.type === 'storage' && event.key !== null && !event.key.startsWith('bike-rent-pro:')) return;
-      const next = readSnapshot();
-      setData((current) => ({ ...next, snapshot: next.snapshot ?? current.snapshot }));
-      if (event.type === 'storage' && event.key === OPERATIONS_KEY && next.snapshot) setWriteError('');
-    };
-    window.addEventListener('storage', refresh);
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.removeEventListener('storage', refresh);
-      window.removeEventListener('focus', refresh);
-    };
+export default function useOperations(userId, initial) {
+  const [snapshot, setSnapshot] = useState(initial);
+  const [storageError, setError] = useState('');
+  const accept = useCallback((next) => {
+    setSnapshot(current => next.revision > current.revision ? next : current);
+    setError('');
   }, []);
 
-  const update = useCallback(async (updater, options) => {
+  useEffect(() => {
+    if (userId === 'guest') return;
+    const refresh = () => requestOperations(userId).then(accept).catch(error => setError(error.message));
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [userId, accept]);
+
+  const update = useCallback(async (updater, { expectedRevision } = {}) => {
+    if (expectedRevision != null && expectedRevision !== snapshot.revision) {
+      throw new Error('Data berubah. Buka kembali pratinjau.');
+    }
+    const { result, ...data } = updater(snapshot);
     try {
-      const { snapshot, result } = await updateOperations(updater, options);
-      setData({ snapshot, readError: '' });
-      setWriteError('');
-      return result;
+      const next = userId === 'guest'
+        ? saveGuest(data, snapshot.revision)
+        : await requestOperations(userId, { ...data, revision: snapshot.revision });
+      accept(next);
+      return result || { success: true };
     } catch (error) {
-      if (error.message === STORAGE_READ_ERROR) setData((current) => ({ ...current, readError: error.message }));
-      if ([STORAGE_WRITE_ERROR, STORAGE_SYNC_ERROR].includes(error.message)) setWriteError(error.message);
+      setError(error.message);
       throw error;
     }
-  }, []);
+  }, [userId, snapshot, accept]);
 
-  return { ...(data.snapshot ?? emptySnapshot), storageError: data.readError || writeError, readError: data.readError, update };
+  return { ...snapshot, storageError, readError: '', update };
 }

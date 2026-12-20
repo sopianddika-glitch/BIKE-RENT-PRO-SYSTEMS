@@ -17,7 +17,7 @@ const navigationItems = [
   { id: 'settings', label: 'Pengaturan', icon: Settings },
 ];
 
-export default function AppShell({ activePage, onNavigate, pageTitle, pageSubtitle, notice, systemSettings, storageError, demo, children }) {
+export default function AppShell({ user, logout, activePage, onNavigate, pageTitle, pageSubtitle, notice, systemSettings, storageError, demo, children }) {
   const date = new Date();
   const dateLabel = new Intl.DateTimeFormat('id-ID', {
     weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
@@ -85,7 +85,7 @@ export default function AppShell({ activePage, onNavigate, pageTitle, pageSubtit
               <UserRound size={18} />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-xs font-black text-slate-900">{systemSettings.adminName || 'Admin Utama'}</p>
+              <p className="truncate text-xs font-black text-slate-900">{user.email}</p>
               <p className="mt-0.5 truncate text-[11px] font-bold text-emerald-700">{systemSettings.businessContact || 'Operasional aktif'}</p>
             </div>
           </div>
@@ -107,6 +107,7 @@ export default function AppShell({ activePage, onNavigate, pageTitle, pageSubtit
                 <p className="sr-only truncate text-xs font-semibold text-slate-500 xl:not-sr-only xl:border-l xl:border-slate-200 xl:pl-3">{pageSubtitle}</p>
               </div>
             </div>
+            <button className="text-xs font-bold text-cyan-800" title={user.email} onClick={logout}>Keluar</button>
             <time dateTime={dateValue} className="hidden shrink-0 items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 md:inline-flex">
               <CalendarDays size={15} aria-hidden="true" className="text-cyan-700" />
               {dateLabel}
@@ -115,9 +116,11 @@ export default function AppShell({ activePage, onNavigate, pageTitle, pageSubtit
         </header>
 
         <main id="main-content" className="app-main mx-auto w-full max-w-[1500px] px-4 pt-3 sm:px-6 sm:pt-4 xl:px-8" tabIndex="-1">
-          {storageError || demo ? (
+          {storageError || demo || user.id === 'guest' ? (
             <p role={storageError ? 'alert' : 'status'} className={`mb-3 rounded-md border px-3 py-1.5 text-xs font-semibold leading-5 ${storageError ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
-              {storageError || 'Data demo aktif. Tersimpan di browser ini.'}
+              {storageError || (user.id === 'guest'
+                ? `Mode tamu${demo ? ' · Data demo' : ''} · Ekspor backup di Pengaturan sebelum keluar atau menutup tab.`
+                : 'Data demo aktif. Tersimpan di akun ini.')}
             </p>
           ) : null}
           {children}
