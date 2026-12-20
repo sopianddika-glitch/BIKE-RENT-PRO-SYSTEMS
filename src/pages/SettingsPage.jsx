@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bike,
   Building2,
+  ChevronDown,
   Database,
   Download,
   LayoutDashboard,
@@ -37,7 +38,7 @@ function Toggle({ checked, label, description, onChange }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 last:border-0">
       <span><span className="block text-sm font-black text-slate-900">{label}</span><span className="mt-1 block text-xs font-semibold leading-5 text-slate-500">{description}</span></span>
-      <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className={`relative mt-0.5 h-11 w-11 shrink-0 rounded-full transition focus-visible:ring-4 focus-visible:ring-cyan-100 ${checked ? 'bg-cyan-700' : 'bg-slate-200'}`}><span className={`absolute top-3.5 h-4 w-4 rounded-full bg-white transition-transform ${checked ? 'left-1 translate-x-5' : 'left-1'}`} /></button>
+      <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition focus-visible:ring-4 focus-visible:ring-cyan-100 ${checked ? 'bg-cyan-700' : 'bg-slate-300'}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${checked ? 'left-1 translate-x-5' : 'left-1'}`} /></button>
     </div>
   );
 }
@@ -124,7 +125,7 @@ export default function SettingsPage({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-x-1 border-b border-slate-200 sm:flex sm:gap-1" role="tablist" aria-label="Kategori pengaturan"
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 sm:flex" role="tablist" aria-label="Kategori pengaturan"
         onKeyDown={(event) => {
           const index = tabs.findIndex(({ id }) => id === activeView);
           const nextIndex = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
@@ -135,15 +136,18 @@ export default function SettingsPage({
           document.getElementById(`settings-tab-${next}`)?.focus();
         }}
       >
-        {tabs.map(({ id, label, icon: Icon }) => <button key={id} id={`settings-tab-${id}`} type="button" role="tab" tabIndex={activeView === id ? 0 : -1} aria-selected={activeView === id} aria-controls={`settings-panel-${id}`} onClick={() => setActiveView(id)} className={`inline-flex min-h-11 items-center gap-1.5 border-b-2 px-2 py-2 text-left text-xs sm:px-3 font-black ${activeView === id ? 'border-cyan-600 text-cyan-700' : 'border-transparent text-slate-700'}`}><Icon size={16} /> {label}</button>)}
+        {tabs.map(({ id, label, icon: Icon }) => <button key={id} id={`settings-tab-${id}`} type="button" role="tab" tabIndex={activeView === id ? 0 : -1} aria-selected={activeView === id} aria-controls={`settings-panel-${id}`} onClick={() => setActiveView(id)} className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-center text-xs font-black transition sm:px-3 ${activeView === id ? 'bg-white text-cyan-700 shadow-sm ring-1 ring-slate-200/70' : 'text-slate-600 hover:bg-white/60 hover:text-slate-950'}`}><Icon size={16} /> {label}</button>)}
       </div>
 
       <div key={activeView} id={`settings-panel-${activeView}`} role="tabpanel" aria-labelledby={`settings-tab-${activeView}`}>
 
       {activeView === 'pricing' ? (
         <div className="space-y-4">
-          <details className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-            <summary className="cursor-pointer border-b border-slate-100 px-4 py-3 text-sm font-black text-slate-950">Referensi Harga Lama per Tipe</summary>
+          <details className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-black text-slate-950 transition hover:bg-slate-50">
+              <span>Referensi Harga Lama per Tipe</span>
+              <ChevronDown size={17} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+            </summary>
             <p className="px-5 py-3 text-xs font-semibold text-slate-600">Untuk rental baru, atur harga dan modal pada masing-masing unit di menu Unit. Angka di bawah adalah referensi historis.</p>
             <div className="overflow-x-auto">
               <table role="table" aria-label="Referensi harga lama" className="responsive-table w-full border-collapse text-left">
@@ -159,13 +163,13 @@ export default function SettingsPage({
           </details>
 
           <ExtensionRateSettings bikeTypes={bikeTypes} getRate={getRate} onRateChange={onRateChange} />
-          <form onSubmit={addType} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-md bg-cyan-50 text-cyan-700"><Plus size={18} /></div><div><h2 className="text-sm font-black text-slate-950">Tambah Tipe Armada</h2><p className="mt-1 text-xs font-semibold text-slate-500">Modal dan harga di formulir ini mengisi referensi lama. Atur tarif rental pada masing-masing unit.</p></div></div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+          <form onSubmit={addType} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700"><Plus size={18} /></div><div><h2 className="text-sm font-black text-slate-950">Tambah Tipe Armada</h2><p className="mt-1 text-xs font-semibold text-slate-500">Modal dan harga di formulir ini mengisi referensi lama. Atur tarif rental pada masing-masing unit.</p></div></div>
+            <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
               <div><label htmlFor="rate-type" className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-slate-500">Nama tipe</label><input id="rate-type" value={typeForm.type} onChange={(event) => setTypeForm({ ...typeForm, type: event.target.value })} placeholder="Contoh: Tandem Bike" className="w-full rounded-md border border-slate-200 px-3 py-3 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div>
               <div><label htmlFor="rate-cost" className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-slate-500">Modal</label><input id="rate-cost" type="number" min="0" step="1" value={typeForm.cost} onChange={(event) => setTypeForm({ ...typeForm, cost: event.target.value })} className="w-full rounded-md border border-slate-200 px-3 py-3 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div>
               <div><label htmlFor="rate-price" className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-slate-500">Harga tamu</label><input id="rate-price" type="number" min="0" step="1" value={typeForm.price} onChange={(event) => setTypeForm({ ...typeForm, price: event.target.value })} className="w-full rounded-md border border-slate-200 px-3 py-3 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div>
-              <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-md bg-slate-950 px-4 py-3 text-xs font-black text-white hover:bg-cyan-800"><Plus size={15} /> Tambah</button>
+              <button type="submit" className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg bg-slate-950 px-5 py-3 text-xs font-black text-white transition hover:bg-cyan-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-100"><Plus size={15} /> Tambah</button>
             </div>
             {pricingError ? <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700" role="alert">{pricingError}</p> : null}
           </form>

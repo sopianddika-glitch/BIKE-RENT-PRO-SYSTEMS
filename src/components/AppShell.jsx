@@ -93,17 +93,19 @@ export default function AppShell({ activePage, onNavigate, pageTitle, pageSubtit
       </aside>
 
       <div className="xl:pl-60">
-        <header className="relative z-40 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur xl:sticky xl:top-0">
-          <div className="app-header-row mx-auto flex min-h-[63px] w-full max-w-[1500px] items-center gap-3 py-2 sm:gap-4">
-            <div aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-950 text-white xl:hidden">
-              <Bike size={20} />
+        <header className="relative z-40 border-b border-slate-200/90 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl xl:sticky xl:top-0">
+          <div className="app-header-row mx-auto flex min-h-[68px] w-full max-w-[1500px] items-center gap-3 py-2.5 sm:gap-4">
+            <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-950 text-white shadow-sm shadow-slate-950/10 xl:hidden">
+              <Bike size={21} />
             </div>
             <div className="min-w-0 flex-1">
-              <p title={businessName} className="truncate text-[11px] font-bold leading-4 text-cyan-800 xl:hidden">
+              <p title={businessName} className="mb-0.5 truncate text-[10px] font-black uppercase leading-4 tracking-[0.08em] text-cyan-800 xl:hidden">
                 {businessName}
               </p>
-              <h1 className="text-xl font-black leading-7 tracking-tight text-slate-950 sm:text-2xl xl:leading-7">{pageTitle}</h1>
-              <p className="sr-only text-xs font-semibold text-slate-600 xl:not-sr-only xl:mt-0.5">{pageSubtitle}</p>
+              <div className="min-w-0 xl:flex xl:items-baseline xl:gap-3">
+                <h1 className="truncate text-[22px] font-black leading-7 tracking-tight text-slate-950 sm:text-2xl xl:leading-7">{pageTitle}</h1>
+                <p className="sr-only truncate text-xs font-semibold text-slate-500 xl:not-sr-only xl:border-l xl:border-slate-200 xl:pl-3">{pageSubtitle}</p>
+              </div>
             </div>
             <time dateTime={dateValue} className="hidden shrink-0 items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 md:inline-flex">
               <CalendarDays size={15} aria-hidden="true" className="text-cyan-700" />
