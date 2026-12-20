@@ -20,8 +20,10 @@ export async function requestOperations(userId, snapshot) {
     body: JSON.stringify(snapshot),
     signal: AbortSignal.timeout(20000),
   });
-  if (response.status === 409) throw new Error('Data berubah di perangkat lain. Muat ulang sebelum mencoba lagi.');
-  if ([401, 403].includes(response.status)) throw new Error('Akses ditolak. Masuk kembali dengan Google.');
+  if (response.status === 409) {
+    throw Object.assign(new Error('Data sudah berubah di perangkat lain. Periksa kembali sebelum mencoba lagi.'), { status: 409 });
+  }
+  if ([401, 403].includes(response.status)) throw new Error('Akses ditolak. Masuk kembali dengan akun terverifikasi.');
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('Koneksi ke server gagal. Muat ulang untuk memeriksa data terbaru.');
   }

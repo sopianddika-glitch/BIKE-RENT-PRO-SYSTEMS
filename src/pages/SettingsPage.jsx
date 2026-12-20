@@ -12,10 +12,12 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
+  UserRound,
   WalletCards,
   Workflow,
 } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
+import AccountSettings from '../components/AccountSettings.jsx';
 import ExtensionRateSettings from '../components/ExtensionRateSettings.jsx';
 import { formatCurrency } from '../lib/formatters.js';
 
@@ -24,6 +26,7 @@ const tabs = [
   { id: 'operations', label: 'Bisnis & Workflow', icon: Workflow, description: 'Identitas dan durasi sewa' },
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, description: 'Pilihan ringkasan utama' },
   { id: 'data', label: 'Data & Backup', icon: Database, description: 'Cadangan dan pemulihan data' },
+  { id: 'account', label: 'Akun', icon: UserRound, description: 'Profil dan sesi masuk' },
 ];
 
 const dashboardOptions = [
@@ -47,6 +50,8 @@ function Toggle({ checked, label, description, onChange }) {
 }
 
 export default function SettingsPage({
+  user,
+  logout,
   bikeTypes,
   bikes,
   transactions,
@@ -139,7 +144,7 @@ export default function SettingsPage({
           document.getElementById(`settings-tab-${next}`)?.focus();
         }}
       >
-        <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-1">
+        <div className="grid grid-cols-2 gap-1 md:grid-cols-5 xl:grid-cols-1 [&>button:last-child]:col-span-2 md:[&>button:last-child]:col-span-1">
           {tabs.map(({ id, label, description, icon: Icon }) => (
             <button key={id} id={`settings-tab-${id}`} type="button" role="tab" tabIndex={activeView === id ? 0 : -1} aria-selected={activeView === id} aria-controls={`settings-panel-${id}`} onClick={() => setActiveView(id)} className={`flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition xl:min-h-[68px] xl:px-3 ${activeView === id ? 'bg-slate-950 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'}`}>
               <span className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-md xl:flex ${activeView === id ? 'bg-cyan-600 text-white' : 'bg-slate-100 text-slate-600'}`}><Icon size={17} /></span>
@@ -150,6 +155,9 @@ export default function SettingsPage({
       </aside>
 
       <div key={activeView} id={`settings-panel-${activeView}`} role="tabpanel" aria-labelledby={`settings-tab-${activeView}`}>
+        {activeView === 'account' && (
+          <AccountSettings user={user} logout={logout} onExport={onExport} />
+        )}
 
       {activeView === 'pricing' ? (
         <div className="space-y-4">

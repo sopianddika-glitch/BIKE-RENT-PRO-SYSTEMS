@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './account-fixture.js';
 import { readFile } from 'node:fs/promises';
 import { Buffer } from 'node:buffer';
 

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './account-fixture.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -74,7 +74,7 @@ test('rate per unit terhubung ke rental dan terpisah dari referensi harga lama',
   await page.getByLabel('Nama Tamu').fill('Tamu Harga Dinamis');
   await page.getByRole('button', { name: 'Tinjau Transaksi' }).click();
   await expect(page.getByText('Total Rental: Rp 50.000', { exact: true })).toBeVisible();
-  await expect(page.getByText('Modal periode: Rp 32.000', { exact: true })).toBeVisible();
+  await expect(page.getByTestId(/^booking-price-/).getByText('Rp 32.000', { exact: true })).toBeVisible();
   await expect(page.getByText('Rp 18.000', { exact: true })).toBeVisible();
 });
 

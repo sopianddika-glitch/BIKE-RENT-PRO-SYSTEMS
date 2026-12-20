@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './account-fixture.js';
 
 const key = 'bike-rent-pro:operations';
 const snapshot = (page) => page.evaluate((storageKey) => JSON.parse(localStorage.getItem(storageKey)), key);
@@ -101,8 +101,8 @@ test('storage failure keeps the previous settings and corrupted snapshots intact
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('Data operasional tidak dapat dibaca');
   await expect(page.getByText('Data demo aktif', { exact: false })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Data & Backup' }).click();
-  await expect(page.getByRole('button', { name: 'Reset Data' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Muat ulang' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reset Data' })).toHaveCount(0);
   expect(await page.evaluate((storageKey) => localStorage.getItem(storageKey), key)).toBe(damaged);
 });
 

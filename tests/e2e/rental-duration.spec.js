@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './account-fixture.js';
 
 test.use({ timezoneId: 'Asia/Makassar' });
 const snapshot = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('bike-rent-pro:operations')));

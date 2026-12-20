@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './account-fixture.js';
 
 const viewports = [320, 375, 390, 768, 1024, 1280, 1440, 1920];
 const pages = [

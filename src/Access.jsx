@@ -1,12 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Bike } from 'lucide-react';
 import App from './App.jsx';
+import EmailLogin from './EmailLogin.jsx';
 import { auth, requestOperations } from './lib/cloud.js';
 import { readOperations, parseBackup } from './lib/operations.js';
 import { guestKey } from './lib/guest.js';
 import { initialRentalRates, initialSystemSettings } from './data/seed.js';
 
 const primary = 'w-full rounded-lg bg-slate-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-50';
+const developer = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname)
+  ? import.meta.env.VITE_DEVELOPER_EMAIL : '';
+const quickKey = 'bike-rent-pro:quick-login';
+
+async function googleLogin(quick = false) {
+  const result = await auth.signIn.social({
+    provider: 'google',
+    callbackURL: location.origin + import.meta.env.BASE_URL + (quick ? '?developer=1' : ''),
+    ...(quick ? { loginHint: developer } : {}),
+  });
+  if (result.error) throw new Error('Google');
+}
 
 function Panel({ children }) {
   return (
@@ -22,6 +35,7 @@ function Panel({ children }) {
 }
 
 async function logout() {
+  if (developer) localStorage.removeItem(quickKey);
   await auth.signOut();
   window.location.replace(import.meta.env.BASE_URL);
 }
@@ -107,20 +121,40 @@ export default function Access() {
 function Login({ enterGuest, guestError }) {
   const { data, isPending, error } = auth.useSession();
   const [failed, setFailed] = useState(false);
-  async function login() {
+  useEffect(() => {
+    if (!developer || isPending || error) return;
+    if (data?.user) {
+      if (data.user.email === developer && data.user.emailVerified) {
+        localStorage.setItem(quickKey, 'ready');
+        if (new URLSearchParams(location.search).has('developer')) {
+          history.replaceState(null, '', location.pathname + location.hash);
+        }
+      } else localStorage.removeItem(quickKey);
+    } else if (!location.search && localStorage.getItem(quickKey) === 'ready') {
+      localStorage.removeItem(quickKey);
+      googleLogin(true).catch(() => setFailed(true));
+    }
+  }, [data, isPending, error]);
+
+  async function login(quick) {
     try {
-      const result = await auth.signIn.social({ provider: 'google', callbackURL: location.origin + import.meta.env.BASE_URL });
-      if (result.error) setFailed(true);
+      await googleLogin(quick);
     } catch {
       setFailed(true);
     }
   }
+  if (developer && data?.user && new URLSearchParams(location.search).has('developer') && data.user.email !== developer) {
+    return <Panel>
+      <p>Akun yang dipilih berbeda dari akun developer di perangkat ini.</p>
+      <button className={primary} onClick={logout}>Keluar dan pilih akun lain</button>
+    </Panel>;
+  }
   if (data?.user) return <Workspace key={data.user.id} user={data.user} />;
   return (
     <Panel>
-      <h1 className="text-2xl font-black tracking-tight">Selamat datang</h1>
-      <p className="text-sm leading-6 text-slate-600">Masuk dengan Google untuk menyimpan data rental dan membukanya di perangkat lain.</p>
-      <button className={primary} disabled={isPending} onClick={login}>
+      {developer && <button className={primary} disabled={isPending} onClick={() => login(true)}>Masuk cepat sebagai developer</button>}
+      <EmailLogin />
+      <button className="w-full rounded-lg border border-slate-300 py-3 text-sm font-bold" disabled={isPending} onClick={() => login(false)}>
         {isPending ? 'Memeriksa sesi…' : 'Masuk dengan Google'}
       </button>
       <div className="space-y-2">

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './account-fixture.js';
 
 test.use({ timezoneId: 'Asia/Makassar' });
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('bike-rent-pro:operations')));
@@ -65,7 +65,7 @@ test('rate edit, switch, extend, partial payment, settlement, return, and next r
   test.setTimeout(60000);
   await seed(page);
   await book(page, 3, 100000);
-  await page.getByRole('article').filter({ hasText: 'Tamu Pricing' }).getByText(/Rincian Harga & Pembayaran/).click();
+  await page.getByRole('article').filter({ hasText: 'Tamu Pricing' }).getByText(/Rincian harga/).click();
   await expect(page.getByRole('article')).toContainText('Sisa Tagihan: Rp 50.000');
   await page.getByRole('button', { name: 'Unit', exact: true }).click();
   await page.getByRole('row').filter({ hasText: 'A-001' }).getByRole('button', { name: 'Edit', exact: true }).click();

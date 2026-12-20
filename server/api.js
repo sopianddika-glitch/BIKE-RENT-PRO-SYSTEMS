@@ -3,6 +3,7 @@ import { parseBackup } from '../src/lib/operations.js';
 import { authUrl } from '../src/lib/authUrl.js';
 
 const keys = createRemoteJWKSet(new URL(authUrl + '/.well-known/jwks.json'));
+const authOrigin = new URL(authUrl).origin;
 
 export function operationsApi(sql) {
   return async (req, res) => {
@@ -18,7 +19,7 @@ export function operationsApi(sql) {
       const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
       if (!token) return send(401);
       const { payload } = await jwtVerify(token, keys, {
-        issuer: authUrl, requiredClaims: ['sub', 'exp'],
+        issuer: authOrigin, audience: authOrigin, requiredClaims: ['sub', 'exp'],
       });
       user = payload.sub;
       if (user !== req.headers['x-user-id']) return send(403);
@@ -26,7 +27,7 @@ export function operationsApi(sql) {
       return send(401);
     }
     try {
-      const accounts = await sql`SELECT 1 FROM neon_auth.account WHERE "userId" = ${user} AND "providerId" = 'google'`;
+      const accounts = await sql`SELECT 1 FROM neon_auth."user" WHERE id = ${user} AND "emailVerified" = true`;
       if (!accounts.length) return send(403);
       if (req.method === 'GET') {
         const [row] = await sql`SELECT snapshot, revision FROM bike_operations WHERE user_id = ${user}`;
