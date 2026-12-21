@@ -50,6 +50,8 @@ function Toggle({ checked, label, description, onChange }) {
 }
 
 export default function SettingsPage({
+  activity,
+  backups,
   user,
   logout,
   bikeTypes,
@@ -278,7 +280,34 @@ export default function SettingsPage({
 
           <section className={`rounded-lg border bg-white p-5 shadow-sm ${dataHealth.issueCount ? 'border-amber-200' : 'border-emerald-200'}`}><div className={`flex h-11 w-11 items-center justify-center rounded-md ${dataHealth.issueCount ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{dataHealth.issueCount ? <AlertTriangle size={21} /> : <ShieldCheck size={21} />}</div><h2 className="mt-4 text-base font-black text-slate-950">Kesehatan Data</h2><p className="mt-2 text-sm font-semibold leading-6 text-slate-500">{dataHealth.issueCount ? `${dataHealth.issueCount} hal perlu ditinjau sebelum data dibagikan.` : 'Struktur data utama konsisten dan siap digunakan.'}</p><div className="mt-4 divide-y divide-slate-100 border-y border-slate-100"><div className="flex justify-between py-3 text-xs font-bold text-slate-600"><span>Nomor unit duplikat</span><strong className="text-slate-950">{dataHealth.duplicateUnitNumbers}</strong></div><div className="flex justify-between py-3 text-xs font-bold text-slate-600"><span>Rental aktif tanpa unit</span><strong className="text-slate-950">{dataHealth.orphanRentalTransactions}</strong></div><div className="flex justify-between gap-3 py-3 text-xs font-bold text-slate-600"><span>Konflik status rental aktif</span><strong className="text-slate-950">{dataHealth.activeRentalConflicts}</strong></div><div className="flex justify-between py-3 text-xs font-bold text-slate-600"><span>Tarif bermargin negatif</span><strong className="text-slate-950">{dataHealth.negativeMarginTypes}</strong></div></div></section>
 
-          <section className="rounded-lg border border-rose-200 bg-white p-5 shadow-sm lg:col-span-2"><div className="flex h-11 w-11 items-center justify-center rounded-md bg-rose-50 text-rose-700"><RotateCcw size={21} /></div><h2 className="mt-4 text-base font-black text-slate-950">Pulihkan Data Demo</h2><p className="mt-2 text-sm font-semibold leading-6 text-slate-500">Mengganti armada, transaksi, tarif, dan pengaturan saat ini dengan data awal aplikasi.</p><button type="button" disabled={Boolean(readError) || replacementBusy} onClick={() => previewReplacement()} className="mt-5 inline-flex items-center gap-2 rounded-md bg-rose-50 px-4 py-3 text-xs font-black text-rose-700 ring-1 ring-rose-200"><RotateCcw size={16} /> Reset Data</button><p className="mt-3 text-xs leading-5 text-slate-600">Untuk mencoba demo dengan data terpisah, gunakan akun Google lain.</p></section>
+          <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+            <h3 className="font-black">Riwayat aktivitas</h3>
+            <p className="text-sm text-slate-600">100 perubahan terakhir yang tersimpan. Pemulihan versi tidak menghapus riwayat ini.</p>
+            <ol className="mt-2 max-h-64 overflow-auto text-sm">
+              {activity.map(item => <li className="flex flex-wrap justify-between gap-2 border-t py-2" key={item.revision}>
+                <strong>{item.label}</strong>
+                <span>Revisi {item.revision} · {new Date(item.at).toLocaleString('id-ID')}</span>
+              </li>)}
+            </ol>
+            {!activity.length && <p className="text-sm">Belum ada perubahan tercatat.</p>}
+          </section>
+          <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+            <h3 className="font-black">Riwayat backup otomatis</h3>
+            <p className="mt-1 text-sm text-slate-600">Hingga lima versi sebelum perubahan, sesuai kapasitas. Riwayat mengikuti akun atau sesi tamu. Unduh salinan terpisah untuk penyimpanan jangka panjang.</p>
+            {!backups.length && <p className="mt-3 text-sm">Belum ada versi tersimpan. Unduh backup terpisah sebelum perubahan besar.</p>}
+            {backups.map(({ savedAt, revision, snapshot }) => (
+              <div key={revision} className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm">
+                <div><strong>Versi {revision} · {new Date(savedAt).toLocaleString('id-ID')}</strong>
+                  <p>{snapshot.bikes.length} unit · {snapshot.transactions.length} transaksi · {snapshot.archived?.length ?? 0} arsip {snapshot.demo && '· Demo'}</p>
+                </div>
+                <button type="button" disabled={replacementBusy} className="rounded-md bg-cyan-50 px-4 py-3 font-bold text-cyan-900"
+                  onClick={() => previewReplacement({ name: `Backup otomatis versi ${revision}`, text: () => JSON.stringify(snapshot) })}>
+                  Tinjau versi {revision}
+                </button>
+              </div>
+            ))}
+          </section>
+          <section className="rounded-lg border border-rose-200 bg-white p-5 shadow-sm lg:col-span-2"><div className="flex h-11 w-11 items-center justify-center rounded-md bg-rose-50 text-rose-700"><RotateCcw size={21} /></div><h2 className="mt-4 text-base font-black text-slate-950">Pulihkan Data Demo</h2><p className="mt-2 text-sm font-semibold leading-6 text-slate-500">Mengganti armada, transaksi, tarif, dan pengaturan saat ini dengan data awal aplikasi.</p><button type="button" disabled={Boolean(readError) || replacementBusy} onClick={() => previewReplacement()} className="mt-5 inline-flex items-center gap-2 rounded-md bg-rose-50 px-4 py-3 text-xs font-black text-rose-700 ring-1 ring-rose-200"><RotateCcw size={16} /> Reset Data</button><p className="mt-3 text-xs leading-5 text-slate-600">Untuk mencoba demo dengan data terpisah, gunakan sesi tamu.</p></section>
         </div>
       ) : null}
       </div>
@@ -288,7 +317,7 @@ export default function SettingsPage({
           <h2 id="backup-preview-title" className="text-base font-black">{replacement.filename ? 'Tinjau Impor Backup' : 'Tinjau Reset ke Data Demo'}</h2>
           {replacement.filename ? <p className="mt-2 break-words text-sm font-bold">{replacement.filename}</p> : null}
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            Data saat ini ({replacement.existingUnits} unit, {replacement.existingTransactions} transaksi) akan diganti dengan {replacement.data.bikes.length} unit dan {replacement.data.transactions.length} transaksi, beserta tarif dan pengaturannya.
+            Data saat ini ({replacement.existingUnits} unit, {replacement.existingTransactions} transaksi) akan diganti dengan {replacement.data.bikes.length} unit dan {replacement.data.transactions.length} transaksi, beserta tarif, pengaturan dan arsip ({replacement.data.archived?.length ?? 0} transaksi arsip dalam versi pengganti).
           </p>
           <p className="mt-2 text-sm leading-6 text-slate-600">Unduh backup data saat ini dan pastikan file tersimpan sebelum melanjutkan.</p>
           {replacementError ? <p role="alert" className="mt-3 text-sm font-bold text-rose-700">{replacementError}</p> : null}

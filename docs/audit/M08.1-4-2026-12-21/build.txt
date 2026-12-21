@@ -1,0 +1,13 @@
+dist/index.html                                       3.22 kB │ gzip:   0.96 kB
+dist/assets/plus-jakarta-sans-latin-eXO_dkmS.woff2   27.35 kB
+dist/assets/index-rfBJn7l3.css                       39.77 kB │ gzip:   7.81 kB
+dist/assets/browser-0elXHFBF.js                      12.65 kB │ gzip:   6.16 kB
+dist/assets/jspdf.plugin.autotable-C84yQAbb.js       31.52 kB │ gzip:  10.06 kB
+dist/assets/purify.es-BC5_sZzG.js                    34.08 kB │ gzip:  13.30 kB
+dist/assets/index-BZZjH2Os.js                        63.41 kB │ gzip:  15.38 kB
+dist/assets/react-runtime-hRsyaU4r.js               143.06 kB │ gzip:  45.83 kB
+dist/assets/index.es-B5DP3Xtj.js                    169.74 kB │ gzip:  57.56 kB
+dist/assets/html2canvas.esm-QH1iLAAe.js             202.38 kB │ gzip:  48.04 kB
+dist/assets/jspdf.es.min-BBuNVGVG.js                384.33 kB │ gzip: 125.58 kB
+dist/assets/index-D5kCY-gQ.js                       412.82 kB │ gzip: 113.20 kB
+✓ built in 4.67s

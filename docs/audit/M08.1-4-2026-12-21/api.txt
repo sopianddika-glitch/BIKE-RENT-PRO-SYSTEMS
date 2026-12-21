@@ -1,0 +1,16 @@
+✔ staff can read only status and booking times (1.4796ms)
+✔ deny revoked (0.1986ms)
+✔ deny unverified (0.0851ms)
+✔ deny write (0.1069ms)
+✔ deny mismatched (0.0811ms)
+✔ revision check returns 204 only for matching owner revision (0.7906ms)
+✔ legacy clients and incomplete snapshots cannot replace a workspace (1.675ms)
+✔ API rejects overlapping rental and accepts exact boundary (15.0639ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 94.4364

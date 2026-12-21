@@ -1,3 +1,4 @@
+import Modal from '../components/Modal.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, Bike, Clock3, Plus, RefreshCw, Search, UsersRound, WalletCards } from 'lucide-react';
 import EmptyState from '../components/EmptyState.jsx';
@@ -26,14 +27,18 @@ export default function RentalPage({
   getRate,
   openRequest,
   onOpenRequestHandled,
+  onCancelBooking,
   onChange,
   onSubmit,
   onReturnBike,
   onReturnBikes,
   onNavigate,
 }) {
+  const [inspection,setInspection] = useState(null);
+  const [saving,setSaving] = useState(false);
+  const [problem,setProblem] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const closeDialog = useCallback(() => setIsDialogOpen(false), []);
+  const closeDialog = useCallback(() => { setIsDialogOpen(false); onCancelBooking(); }, [onCancelBooking]);
   const openRentalDialog = () => { onChange('refreshStart'); setIsDialogOpen(true); };
   const [switchTarget, setSwitchTarget] = useState(null);
   const [extendTarget, setExtendTarget] = useState(null);
@@ -68,7 +73,27 @@ export default function RentalPage({
 
   return (
     <div className="space-y-4">
-      <section aria-labelledby="rental-overview" className="overflow-hidden rounded-lg border border-slate-800 bg-slate-950 text-white shadow-lg shadow-slate-950/10">
+      {inspection && <Modal busy={saving} onClose={()=>setInspection(null)} aria-labelledby="inspection-title" className="max-w-md p-5">
+        <form className="grid gap-4 text-sm" onSubmit={async e=>{
+          e.preventDefault();
+          const f=new FormData(e.currentTarget);
+          setSaving(true);
+          const result=await onReturnBikes([inspection.bike.id],{id:inspection.id,note:f.get('note'),fee:Number(f.get('fee')),repair:f.has('repair')});
+          setSaving(false);
+          if(result.error) setProblem(result.error);
+          else setInspection(null);
+        }}>
+          <h2 className="text-lg font-black" id="inspection-title">Pemeriksaan unit {inspection.bike.number}</h2>
+          <label>Kerusakan atau alasan biaya<textarea className="mt-1 w-full rounded-lg border p-3" name="note" required maxLength={500}/></label>
+          <label>Biaya tambahan (Rp)<input className="mt-1 w-full rounded-lg border p-3" name="fee" type="number" min="0" defaultValue="0" required/></label>
+          <p>Biaya menambah tagihan. Catat pembayaran terpisah di Keuangan.</p>
+          <label><input type="checkbox" name="repair"/> Kirim unit ke bengkel</label>
+          {problem && <p role="alert">{problem}</p>}
+          <button className="rounded-lg bg-cyan-800 p-3 font-bold text-white" disabled={saving}>Simpan dan selesaikan rental</button>
+          <button type="button" disabled={saving} onClick={()=>setInspection(null)}>Batal</button>
+        </form>
+      </Modal>}
+      <section aria-labelledby="rental-overview"  className="overflow-hidden rounded-lg border border-slate-800 bg-slate-950 text-white shadow-lg shadow-slate-950/10">
         <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,40%)]">
           <div className="p-3 sm:px-4">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -137,6 +162,7 @@ export default function RentalPage({
                         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                           {transaction ? <button type="button" aria-label={`Perpanjang Rental ${bike.number}`} onClick={() => setExtendTarget({ bike, transaction })} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-2 text-xs font-black text-cyan-800 transition hover:border-cyan-300 hover:bg-cyan-100"><Clock3 size={14} /> Perpanjang</button> : null}
                           {transaction ? <button type="button" aria-label={`Ganti Unit ${bike.number}`} onClick={() => setSwitchTarget({ bike, transaction })} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-black text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"><ArrowLeftRight size={14} /> Ganti Unit</button> : null}
+                          {transaction && <button type="button" className="min-h-11 rounded-lg border border-amber-200 p-2 text-xs font-bold text-amber-900" onClick={()=>{setProblem('');setInspection({bike,id:transaction.id});}}>Kerusakan / biaya tambahan</button>}
                           <button type="button" onClick={() => onReturnBike(bike.id)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-2.5 py-2 text-xs font-black text-white transition hover:bg-emerald-800"><RefreshCw size={14} /> Kembalikan</button>
                         </div>
                       </div>

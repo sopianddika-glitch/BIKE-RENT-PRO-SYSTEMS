@@ -1,3 +1,6 @@
+import Business from './pages/Business.jsx';
+import { checkSchedule, returnDetails } from './lib/business.js';
+import { changeArchive, nextTransactionId } from './lib/recovery.js';
 import { useEffect, useMemo, useState } from 'react';
 import AppShell from './components/AppShell.jsx';
 import DateRangeFilter from './components/DateRangeFilter.jsx';
@@ -19,7 +22,7 @@ import {
   normalizeTransaction,
 } from './lib/domain.js';
 import { normalizeText } from './lib/formatters.js';
-import { makeDemoData, parseBackup } from './lib/operations.js';
+import { backupDocument, makeDemoData, parseBackup } from './lib/operations.js';
 import useOperations from './lib/useOperations.js';
 import { getSwitchActivities, getReplacementBikes, switchRentalUnit } from './lib/unitSwitch.js';
 import { createRentalTiming, getReturnTiming, isRentalClosed, toDateTimeInput } from './lib/rentalDuration.js';
@@ -168,7 +171,10 @@ export default function App({ user, initial, logout }) {
 
   const commitOperation = async (updater, message, options = {}) => {
     try {
-      const result = await updateOperations(updater, options);
+      const result = await updateOperations(updater, {
+        activity: options.actionName || (typeof message === 'string' ? message.slice(0, 150) : 'Perubahan ' + pageMeta[activePage].title),
+        ...options,
+      });
       if (message) showNotice(typeof message === 'function' ? message(result) : message, options.tone || 'success');
       return result;
     } catch (error) {
@@ -187,9 +193,15 @@ export default function App({ user, initial, logout }) {
         throw new Error('Unit ini sudah tidak tersedia. Pilih unit lain.');
       }
       const timing = createRentalTiming(rentalForm, current.systemSettings.maxRentalDays);
+      const booking = current.reservations?.find(r => r.id === rentalForm.bookingId);
+      if (rentalForm.bookingId && (!booking || !selectedIds.has(booking.bikeId)
+        || booking.name !== rentalForm.customerName.trim() || booking.contact !== rentalForm.customerContact.trim())) {
+        throw new Error('Reservasi berubah. Periksa unit dan identitas pemesan.');
+      }
+      for (const bike of selectedBikes) checkSchedule(current, bike.id, timing, booking?.id);
       const customerName = rentalForm.customerName.trim();
       if (!customerName || !rentalForm.date) throw new Error('Nama tamu dan tanggal sewa wajib diisi.');
-      const nextId = current.transactions.reduce((highest, transaction) => Math.max(highest, transaction.id), 0) + 1;
+      const nextId = nextTransactionId(current);
       const rentalGroupId = `rental-${Date.now()}-${nextId}`;
       const rentalCode = createRentalCode(rentalForm.date, nextId, current.systemSettings);
       const rentalNote = rentalForm.note.trim();
@@ -208,11 +220,12 @@ export default function App({ user, initial, logout }) {
       });
       return {
         ...current,
+        reservations: (current.reservations || []).filter(r => r.id !== booking?.id),
         transactions: [...newTransactions, ...current.transactions],
         bikes: current.bikes.map((bike) => selectedIds.has(bike.id) ? { ...bike, status: 'disewa' } : bike),
         result: { success: true, rentalCode, unitCount: selectedBikes.length, customerName },
       };
-    }, ({ unitCount, customerName }) => `${unitCount} unit untuk ${customerName} berhasil diaktifkan.`);
+    }, ({ unitCount, customerName }) => `${unitCount} unit untuk ${customerName} berhasil diaktifkan.`, { actionName: 'Aktivasi rental' });
     if (result.error) setRentalError(result.error);
     else setRentalForm(createRentalForm());
     return result;
@@ -221,18 +234,21 @@ export default function App({ user, initial, logout }) {
   const handleSwitchUnit = (request) => commitOperation((current) => {
     const next = switchRentalUnit(current, request);
     const transaction = next.transactions.find((item) => item.id === request.rentalId);
+    checkSchedule(current, Number(transaction.bikeId), { startedAt: new Date().toISOString(), dueAt: transaction.dueAt || '9999-12-31' });
     const event = transaction.switchHistory.at(-1);
     return { ...next, result: { success: true, from: event.fromBikeNumber, to: event.toBikeNumber } };
-  }, ({ from, to }) => `Unit berhasil diganti dari ${from} ke ${to}.`, { requireLock: true });
+  }, ({ from, to }) => `Unit berhasil diganti dari ${from} ke ${to}.`, { requireLock: true, actionName: 'Ganti unit' });
 
   const handleExtendRental = (request) => commitOperation((current) => {
     const next = extendRental(current, request, current.systemSettings);
+    const rental = next.transactions.find(t => t.id === Number(request.rentalId));
+    checkSchedule(current, Number(rental.bikeId), rental);
     return { ...next, result: { success: true } };
   }, 'Rental berhasil diperpanjang.', { requireLock: true, actionName: 'Perpanjang Rental' });
 
   const handleRentalPayment = (request) => commitOperation((current) => ({ ...recordRentalPayment(current, request), result: { success: true } }), 'Pembayaran rental berhasil dicatat.', { requireLock: true, actionName: 'Pembayaran Rental' });
 
-  const handleReturnBikes = (bikeIds) => {
+  const handleReturnBikes = (bikeIds, inspection) => {
     const selectedIds = new Set(bikeIds.map(Number));
     const expected = new Map(activeRentals.filter(({ bike }) => selectedIds.has(bike.id)).map(({ bike, transaction }) => [bike.id, transaction?.id ?? null]));
     return commitOperation((current) => {
@@ -240,17 +256,18 @@ export default function App({ user, initial, logout }) {
       if (!selectedBikes.length || selectedBikes.length !== selectedIds.size) throw new Error('Unit rental sudah berubah. Muat ulang daftar rental aktif.');
       for (const bike of selectedBikes) {
         const transaction = getActiveRentals(current.bikes, current.transactions).find((item) => item.bike.id === bike.id)?.transaction;
+        if (inspection && (!transaction || inspection.id !== transaction.id)) throw new Error('Rental sudah berubah.');
         if (!expected.has(bike.id) || expected.get(bike.id) !== (transaction?.id ?? null)) throw new Error('Rental sudah berubah. Periksa unit aktif sebelum pengembalian.');
       }
       const returnedAt = new Date().toISOString();
       return {
         ...current,
-        bikes: current.bikes.map((bike) => selectedIds.has(bike.id) ? { ...bike, status: 'tersedia' } : bike),
+        bikes: current.bikes.map((bike) => selectedIds.has(bike.id) ? { ...bike, status: inspection?.repair ? 'bengkel' : 'tersedia' } : bike),
         transactions: current.transactions.map((transaction) => selectedIds.has(Number(transaction.bikeId)) && transaction.category === 'rental' && !isRentalClosed(transaction)
-          ? { ...transaction, returnedAt, returnDate: getTodayInput(), ...getReturnTiming(transaction, returnedAt) } : transaction),
+          ? { ...transaction, ...returnDetails(transaction, inspection, returnedAt, getTodayInput()), returnedAt, returnDate: getTodayInput(), ...getReturnTiming(transaction, returnedAt) } : transaction),
         result: { success: true, count: selectedBikes.length, number: selectedBikes[0].number },
       };
-    }, ({ count, number }) => count === 1 ? `${number} selesai disewa dan kembali tersedia.` : `${count} unit selesai disewa dan kembali tersedia.`);
+    }, ({ count, number }) => inspection?.repair ? 'Pengembalian dicatat. Unit masuk bengkel.' : count === 1 ? `${number} selesai disewa dan kembali tersedia.` : `${count} unit selesai disewa dan kembali tersedia.`, { actionName: inspection ? 'Pengembalian dengan pemeriksaan' : 'Pengembalian rental' });
   };
 
   const handleReturnBike = (bikeId) => handleReturnBikes([bikeId]);
@@ -267,7 +284,7 @@ export default function App({ user, initial, logout }) {
     const note = financeForm.note.trim();
     if (!financeForm.date || !Number.isSafeInteger(amount) || amount <= 0 || !note) { setFinanceError('Tanggal, nominal integer Rupiah, dan keterangan wajib diisi.'); return; }
     const result = await commitOperation((current) => {
-      const nextId = current.transactions.reduce((highest, transaction) => Math.max(highest, transaction.id), 0) + 1;
+      const nextId = nextTransactionId(current);
       return { ...current, transactions: [{ id: nextId, date: financeForm.date, type: financeForm.type, category: 'manual', amount, note, bikeId: null, costAmount: 0, grossProfit: null, settled: null, returnedAt: null }, ...current.transactions] };
     }, 'Transaksi keuangan berhasil disimpan.');
     if (result.error) setFinanceError(result.error);
@@ -288,15 +305,18 @@ export default function App({ user, initial, logout }) {
       : { ...item, ...settlement }), result: { success: true, settled: nextSettled } };
   }, ({ settled }) => settled ? 'Setoran rental ditandai selesai.' : 'Setoran dikembalikan ke daftar tertunda.');
 
-  const handleDeleteTransaction = (transactionId) => commitOperation((current) => {
-    const transaction = current.transactions.find((item) => item.id === transactionId);
-    if (!transaction) throw new Error('Transaksi tidak ditemukan.');
-    return {
-      ...current,
-      bikes: current.bikes.map((bike) => transaction.category === 'rental' && !isRentalClosed(transaction) && bike.id === Number(transaction.bikeId) ? { ...bike, status: 'tersedia' } : bike),
-      transactions: current.transactions.filter((item) => item.id !== transactionId),
-    };
-  }, 'Transaksi dihapus dan status unit telah disinkronkan.', { tone: 'warning' });
+  const handleArchive = (id, restoring, acknowledged, revision) => commitOperation(
+    current => {
+      const next = changeArchive(current, id, restoring, acknowledged);
+      const t = next.transactions.find(item => item.id === id);
+      if (restoring && t?.category === 'rental' && !isRentalClosed(t)) {
+        checkSchedule(current, Number(t.bikeId), { startedAt: t.startedAt || new Date().toISOString(), dueAt: t.dueAt || '9999-12-31' });
+      }
+      return next;
+    },
+    restoring ? 'Transaksi dipulihkan.' : 'Transaksi dipindahkan ke arsip.',
+    { expectedRevision: revision, actionName: 'Arsip transaksi', activity: restoring ? 'Pulihkan transaksi' : 'Arsipkan transaksi' },
+  );
 
   const handleSaveBike = (form, editingId, expectedStatus, expectedRate) => commitOperation((current) => {
     const number = form.number.trim().toUpperCase();
@@ -309,7 +329,7 @@ export default function App({ user, initial, logout }) {
     if (editingId && existingBike.status !== expectedStatus) throw new Error('Status unit sudah berubah. Tutup editor dan buka kembali unit tersebut.');
     if (editingId && !sameRateSnapshot(getUnitRateSnapshot(existingBike), expectedRate)) throw new Error('Rate unit sudah berubah. Tutup editor dan buka kembali unit tersebut.');
     if (form.status === 'disewa' && existingBike?.status !== 'disewa') throw new Error('Aktifkan status disewa melalui menu Rental agar data tamu dan transaksi tetap sinkron.');
-    const nextId = current.bikes.reduce((highest, bike) => Math.max(highest, bike.id), 0) + 1;
+    const nextId = [...current.bikes, ...(current.archived ?? []).map(({ transaction }) => ({ id: Number(transaction.bikeId) || 0 }))].reduce((highest, bike) => Math.max(highest, bike.id), 0) + 1;
     const unitRates = Object.fromEntries(UNIT_RATE_FIELDS.map((field) => [field, form[field] === '' || form[field] == null ? null : money(form[field], 'Rate / modal')]));
     const rateChanged = UNIT_RATE_FIELDS.some((field) => (existingBike?.[field] ?? null) !== unitRates[field]);
     const rateHistory = [...(existingBike?.rateHistory || []), ...(rateChanged ? [{ changedAt: new Date().toISOString(), previous: existingBike ? Object.fromEntries(UNIT_RATE_FIELDS.map((field) => [field, existingBike[field] ?? null])) : null, next: unitRates }] : [])];
@@ -328,6 +348,7 @@ export default function App({ user, initial, logout }) {
     const bike = current.bikes.find((item) => item.id === bikeId);
     if (!bike) throw new Error('Unit tidak ditemukan.');
     if (bike.status === 'disewa' || current.transactions.some((transaction) => transaction.category === 'rental' && !isRentalClosed(transaction) && Number(transaction.bikeId) === bikeId)) throw new Error('Unit yang sedang disewa tidak dapat dihapus.');
+    if (current.reservations?.some(r => r.bikeId === bikeId)) throw new Error('Batalkan reservasi unit sebelum menghapusnya.');
     return { ...current, bikes: current.bikes.filter((item) => item.id !== bikeId), result: { success: true, number: bike.number } };
   }, ({ number }) => `Unit ${number} dihapus dari armada.`, { tone: 'warning' });
 
@@ -394,14 +415,15 @@ export default function App({ user, initial, logout }) {
 
   const handleExportData = (expectedRevision) => {
     try {
-      const { revision, bikes, transactions, rentalRates, systemSettings, demo } = operations;
+      const { revision } = operations;
       if (expectedRevision != null && revision !== expectedRevision) throw new Error('Data berubah. Buka kembali pratinjau untuk mengunduh backup terbaru.');
-      const payload = JSON.stringify({ schemaVersion: 7, exportedAt: new Date().toISOString(), bikes, transactions, rentalRates, systemSettings, demo }, null, 2);
+      const payload = JSON.stringify(backupDocument(operations), null, 2);
       const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url;
       link.download = `bike-rent-pro-backup-${getTodayInput()}.json`;
       link.click();
+      operations.markExported(revision);
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       showNotice('Unduhan backup dimulai.');
       return true;
@@ -412,7 +434,7 @@ export default function App({ user, initial, logout }) {
   };
 
   const prepareReplacement = async (file) => {
-    const data = file ? parseBackup(JSON.parse(await file.text())) : makeDemoData();
+    const data = file ? parseBackup(JSON.parse(await file.text())) : { ...makeDemoData(), archived: [], reservations: [], closings: [] };
     const { revision, bikes, transactions } = operations;
     return { data, revision, existingUnits: bikes.length, existingTransactions: transactions.length, filename: file?.name };
   };
@@ -429,15 +451,26 @@ export default function App({ user, initial, logout }) {
     return result;
   };
 
+  const startBooking = r => {
+    const bike = availableBikes.find(b => b.id === r.bikeId);
+    if (!bike) return showNotice('Unit belum tersedia. Periksa rental dan kondisi unit.', 'error');
+    const [date,startTime] = toDateTimeInput(r.startedAt).split('T');
+    setRentalError('');
+    setRentalForm({ ...createRentalForm(), bookingId:r.id, autoStart:false, bikeIds:[bike.id],
+      date,startTime,durationDays:String(r.durationDays),customerName:r.name,customerContact:r.contact,
+      rateSnapshots:{[bike.id]:getUnitRateSnapshot(bike)} });
+    setRentalDialogRequest(true);
+  };
   const meta = pageMeta[activePage];
 
   return (
-    <AppShell user={user} logout={logout} activePage={activePage} onNavigate={navigateTo} pageTitle={meta.title} pageSubtitle={meta.subtitle} notice={notice} systemSettings={systemSettings} storageError={storageError} demo={demo}>
+    <AppShell sync={operations.sync} user={user} logout={logout} activePage={activePage} onNavigate={navigateTo} pageTitle={meta.title} pageSubtitle={meta.subtitle} notice={notice} systemSettings={systemSettings} storageError={storageError} demo={demo}>
       {activePage === 'dashboard' ? <DashboardPage now={now} dueSoonHours={systemSettings.dueSoonHours} stats={stats} fleetOverview={fleetOverview} systemSettings={systemSettings} dateFilter={dateFilter} recentTransactions={recentTransactions} activeRentals={activeRentals} onNavigate={navigateTo} onStartRental={handleStartRental} onReturnBike={handleReturnBike} /> : null}
-      {activePage === 'rental' ? <RentalPage now={now} settings={systemSettings} onExtendRental={handleExtendRental} bikes={bikes} transactions={transactions} onSwitchUnit={handleSwitchUnit} availableBikes={availableBikes} activeRentals={activeRentals} form={rentalForm} error={rentalError} getRate={getRate} openRequest={rentalDialogRequest} onOpenRequestHandled={() => setRentalDialogRequest(false)} onChange={handleRentalChange} onSubmit={handleCreateRental} onReturnBike={handleReturnBike} onReturnBikes={handleReturnBikes} onNavigate={navigateTo} /> : null}
+      {activePage === 'rental' ? <RentalPage now={now} settings={systemSettings} onExtendRental={handleExtendRental} bikes={bikes} transactions={transactions} onSwitchUnit={handleSwitchUnit} availableBikes={availableBikes} activeRentals={activeRentals} form={rentalForm} error={rentalError} getRate={getRate} openRequest={rentalDialogRequest} onOpenRequestHandled={() => setRentalDialogRequest(false)} onCancelBooking={() => { if (rentalForm.bookingId) setRentalForm(createRentalForm()); }} onChange={handleRentalChange} onSubmit={handleCreateRental} onReturnBike={handleReturnBike} onReturnBikes={handleReturnBikes} onNavigate={navigateTo} /> : null}
       {activePage === 'fleet' ? <FleetPage now={now} dueSoonHours={systemSettings.dueSoonHours} activeRentals={activeRentals} bikes={bikes} bikeTypes={bikeTypes} suggestedUnitNumber={suggestedUnitNumber} onSaveBike={handleSaveBike} onDeleteBike={handleDeleteBike} onStatusChange={handleStatusChange} /> : null}
-      {activePage === 'finance' ? <FinancePage onRentalPayment={handleRentalPayment} stats={stats} groups={transactionGroups} dateFilter={dateFilter} form={financeForm} error={financeError} onChange={handleFinanceChange} onSubmit={handleCreateFinance} onToggleSettlement={handleToggleSettlement} onDelete={handleDeleteTransaction} /> : null}
-      {activePage === 'settings' ? <SettingsPage user={user} logout={logout} bikeTypes={bikeTypes} bikes={bikes} transactions={transactions} systemSettings={systemSettings} dataHealth={dataHealth} suggestedUnitNumber={suggestedUnitNumber} getRate={getRate} onRateChange={handleRateChange} onAddBikeType={handleAddBikeType} onRemoveBikeType={handleRemoveBikeType} onSettingChange={handleSystemSettingChange} onExport={handleExportData} onPrepareReplacement={prepareReplacement} onApplyReplacement={applyReplacement} readError={readError} readyCount={availableBikes.length} /> : null}
+      {activePage === 'finance' ? <FinancePage onRentalPayment={handleRentalPayment} stats={stats} groups={transactionGroups} dateFilter={dateFilter} form={financeForm} error={financeError} onChange={handleFinanceChange} onSubmit={handleCreateFinance} onToggleSettlement={handleToggleSettlement} archived={operations.archived ?? []} revision={operations.revision} onArchive={handleArchive} /> : null}
+      {activePage === 'settings' ? <SettingsPage activity={operations.activity ?? []} backups={operations.history ?? []} user={user} logout={logout} bikeTypes={bikeTypes} bikes={bikes} transactions={transactions} systemSettings={systemSettings} dataHealth={dataHealth} suggestedUnitNumber={suggestedUnitNumber} getRate={getRate} onRateChange={handleRateChange} onAddBikeType={handleAddBikeType} onRemoveBikeType={handleRemoveBikeType} onSettingChange={handleSystemSettingChange} onExport={handleExportData} onPrepareReplacement={prepareReplacement} onApplyReplacement={applyReplacement} readError={readError} readyCount={availableBikes.length} /> : null}
+      <Business key={activePage} page={activePage} state={operations} range={effectiveDateRange} today={today} user={user} commit={commitOperation} start={startBooking} />
     </AppShell>
   );
 }

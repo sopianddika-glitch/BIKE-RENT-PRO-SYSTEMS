@@ -1,7 +1,16 @@
+import { isRentalClosed, isValidTimestamp } from './rentalDuration.js';
 import { initialBikes, initialRentalRates, initialSystemSettings, initialTransactions } from '../data/seed.js';
 import { normalizeBike, normalizeSystemSettings, normalizeTransaction } from './domain.js';
 import { getRentalFinancials } from './rentalPricing.js';
 import { withRevisionFence } from './revisionFence.js';
+
+export const BACKUP_VERSION = 8;
+
+export function backupDocument(state) {
+  const { bikes, transactions, rentalRates, systemSettings, demo = false, reservations = [], closings = [], archived = [], activity = [] } = state;
+  return { schemaVersion: BACKUP_VERSION, exportedAt: new Date().toISOString(), bikes, transactions, rentalRates,
+    systemSettings, demo, reservations, closings, archived, activity };
+}
 
 export const OPERATIONS_KEY = 'bike-rent-pro:operations';
 const LEGACY_KEYS = {
@@ -26,6 +35,10 @@ const validCollections = ({ bikes, transactions, rentalRates, systemSettings }) 
   ))
   && Array.isArray(transactions) && hasUniqueIds(transactions) && transactions.every((transaction) => (
     isDate(transaction.date)
+    && (transaction.returnInspection == null || (isRecord(transaction.returnInspection)
+      && typeof transaction.returnInspection.note === 'string'
+      && Number.isSafeInteger(transaction.returnInspection.fee) && transaction.returnInspection.fee >= 0
+      && typeof transaction.returnInspection.repair === 'boolean'))
     && ['pendapatan', 'pengeluaran'].includes(transaction.type)
     && transaction.amount != null && transaction.amount !== '' && Number.isFinite(Number(transaction.amount))
     && ['switchHistory', 'extensionHistory', 'payments', 'adjustments'].every((field) => optionalRecords(transaction[field]))
@@ -51,21 +64,79 @@ const normalizeCollections = (state) => {
   return { ...state, bikes: state.bikes.map(normalizeBike), transactions, systemSettings: normalizeSystemSettings(state.systemSettings) };
 };
 
-export const parseBackup = (payload) => {
+const parseSnapshot = (payload) => {
   if (!isRecord(payload) || (payload.schemaVersion != null
-    && (!Number.isInteger(payload.schemaVersion) || payload.schemaVersion < 1 || payload.schemaVersion > 7))) {
+    && (!Number.isInteger(payload.schemaVersion) || payload.schemaVersion < 1 || payload.schemaVersion > BACKUP_VERSION))) {
     throw new Error('Versi backup tidak didukung.');
+  }
+  if (payload.schemaVersion === BACKUP_VERSION && (!isRecord(payload.systemSettings)
+    || !['reservations', 'closings', 'archived', 'activity'].every(field => Array.isArray(payload[field])))) {
+    throw new Error('Backup versi 8 tidak lengkap. Periksa reservasi, kas, arsip, aktivitas dan pengaturan.');
   }
   const data = { ...payload, systemSettings: payload.systemSettings ?? initialSystemSettings };
   if (!validCollections(data)) throw new Error('Backup berisi data tidak valid atau ID duplikat.');
+  const reservations = data.reservations ?? [];
+  const closings = data.closings ?? [];
+  if (!Array.isArray(reservations) || reservations.some(r => !isRecord(r) || typeof r.id !== 'string'
+    || !r.id || !data.bikes.some(b => b.id === r.bikeId) || typeof r.name !== 'string' || !r.name.trim()
+    || typeof r.contact !== 'string' || !isValidTimestamp(r.startedAt) || !isValidTimestamp(r.dueAt) || !(Date.parse(r.startedAt) < Date.parse(r.dueAt))
+    || !(r.durationDays === 0.5 || (Number.isSafeInteger(r.durationDays) && r.durationDays > 0)))
+    || new Set(reservations.map(r => r.id)).size !== reservations.length) throw new Error('Reservasi tidak valid.');
+  const active = new Map();
+  for (const raw of data.transactions) {
+    const rental = normalizeTransaction(raw);
+    if (rental.category !== 'rental' || isRentalClosed(rental)) continue;
+    const id = Number(rental.bikeId);
+    if (!active.has(id)) active.set(id, []);
+    active.get(id).push(rental);
+  }
+  const lastEnd = new Map();
+  for (const r of [...reservations].sort((a,b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
+    if (lastEnd.get(r.bikeId) > Date.parse(r.startedAt)) throw new Error('Jadwal reservasi bertabrakan.');
+    for (const rental of active.get(r.bikeId) || []) {
+      const start = Date.parse(rental.startedAt);
+      const end = Date.parse(rental.dueAt);
+      if (!isValidTimestamp(rental.dueAt) || (Number.isFinite(start) && end <= start)
+        || (end > Date.parse(r.startedAt) && (!isValidTimestamp(rental.startedAt) || start < Date.parse(r.dueAt)))) {
+        throw new Error('Reservasi bertabrakan dengan rental aktif atau waktu kembali belum pasti.');
+      }
+    }
+    lastEnd.set(r.bikeId, Date.parse(r.dueAt));
+  }
+  if (!Array.isArray(closings) || closings.some(c => !isRecord(c) || !isDate(c.date) || typeof c.note !== 'string'
+    || ![c.opening,c.adjustment,c.counted,c.movement].every(Number.isSafeInteger)
+    || c.opening < 0 || c.counted < 0)) throw new Error('Data kas tidak valid.');
+  const archived = data.archived ?? [];
+  if (!Array.isArray(archived) || archived.some(entry => !isRecord(entry) || !Number.isFinite(Date.parse(entry.archivedAt)))
+    || !validCollections({ ...data, transactions: [...data.transactions, ...archived.map(entry => entry.transaction)] })) {
+    throw new Error('Arsip transaksi tidak valid atau ID duplikat.');
+  }
   try {
+    const normalized = normalizeCollections({ ...data, transactions: archived.map(entry => entry.transaction) });
     return normalizeCollections({
+      reservations, closings,
+      archived: archived.map(({ archivedAt }, index) => ({ archivedAt, transaction: normalized.transactions[index] })),
       bikes: data.bikes, transactions: data.transactions, rentalRates: data.rentalRates,
       systemSettings: data.systemSettings, demo: data.demo === true,
     });
   } catch {
     throw new Error('Backup berisi nominal, riwayat, atau zona waktu rental yang tidak valid.');
   }
+};
+
+export const parseBackup = (payload) => {
+  const snapshot = parseSnapshot(payload);
+  const activity = payload.activity ?? [];
+  if (!Array.isArray(activity) || activity.length > 100 || activity.some(item => !isRecord(item)
+    || typeof item.label !== 'string' || item.label.length > 150 || !Number.isSafeInteger(item.revision)
+    || typeof item.at !== 'string' || !Number.isFinite(Date.parse(item.at)))) throw new Error('Riwayat aktivitas tidak valid.');
+  const history = payload.history ?? [];
+  if (!Array.isArray(history) || history.length > 5) throw new Error('Riwayat backup tidak valid.');
+  return { ...snapshot, activity, history: history.map(entry => {
+    if (!isRecord(entry) || !Number.isFinite(Date.parse(entry.savedAt)) || !Number.isSafeInteger(entry.revision)
+      || entry.revision < 0 || entry.snapshot?.history != null) throw new Error('Versi backup tidak valid.');
+    return { savedAt: entry.savedAt, revision: entry.revision, snapshot: parseSnapshot(entry.snapshot) };
+  }) };
 };
 
 // Read old keys only when the snapshot has no corresponding field.
@@ -75,7 +146,7 @@ export const readOperations = () => {
     const state = raw === null ? { schemaVersion: 1, revision: 0 } : JSON.parse(raw);
     if (!isRecord(state) || state.schemaVersion !== 1 || !Number.isSafeInteger(state.revision) || state.revision < 0
       || (raw !== null && (!Array.isArray(state.bikes) || !Array.isArray(state.transactions)))) throw new Error();
-    const defaults = makeDemoData();
+    const defaults = { rentalRates: initialRentalRates, systemSettings: initialSystemSettings };
     let hasStoredData = raw !== null;
     for (const [field, key] of Object.entries(LEGACY_KEYS)) {
       if (Object.hasOwn(state, field)) continue;
@@ -83,8 +154,9 @@ export const readOperations = () => {
       hasStoredData ||= legacy !== null;
       state[field] = legacy === null ? defaults[field] : JSON.parse(legacy);
     }
+    if (!hasStoredData) return normalizeCollections({ ...state, ...makeDemoData() });
     if (!validCollections(state)) throw new Error();
-    return normalizeCollections({ ...state, demo: state.demo === true || !hasStoredData });
+    return { ...state, ...parseBackup(state) };
   } catch {
     throw new Error(STORAGE_READ_ERROR);
   }

@@ -216,7 +216,7 @@ test('A → B then grouped return returns B and siblings while A stays in repair
   expect(state.transactions[0].switchHistory).toHaveLength(1);
 });
 
-test('backup v7 round-trip preserves switches and imports legacy backups safely', async ({ page }) => {
+test('backup v8 round-trip preserves switches and imports legacy backups safely', async ({ page }) => {
   await seedRental(page);
   const dialog = await openReview(page);
   await dialog.getByRole('button', { name: 'Konfirmasi Ganti Unit' }).click();
@@ -227,7 +227,7 @@ test('backup v7 round-trip preserves switches and imports legacy backups safely'
   const downloadEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Unduh Backup' }).click();
   const backup = JSON.parse(await readFile(await (await downloadEvent).path(), 'utf8'));
-  expect(backup.schemaVersion).toBe(7);
+  expect(backup.schemaVersion).toBe(8);
   expect(backup.transactions).toEqual(switched.transactions);
   const restore = async (name, data) => {
     await page.getByLabel('File backup').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
@@ -258,4 +258,31 @@ test('switch fails safely without cross-tab locking support', async ({ page }) =
   await dialog.getByRole('button', { name: 'Konfirmasi Ganti Unit' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Ganti Unit memerlukan browser dengan penguncian data.');
   expect(await snapshot(page)).toEqual(before);
+});
+
+test('active rental archive and recovery require explicit unit confirmation', async ({ page }) => {
+  await seedRental(page);
+  await page.goto('/#finance');
+  const archive = page.getByRole('button', { name: /Arsipkan transaksi Sewa A-001/ });
+  await archive.click();
+  const dialog = page.getByRole('alertdialog');
+  const confirm = dialog.getByRole('button', { name: 'Arsipkan', exact: true });
+  await expect(confirm).toBeDisabled();
+  await expect(dialog).toContainText('unit menjadi Tersedia');
+  await dialog.getByRole('checkbox').check();
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  const after = await snapshot(page);
+  expect(after.bikes.find(bike => bike.id === 1).status).toBe('tersedia');
+  expect(after.archived[0].transaction.settled).toBe(true);
+  await page.getByText('Arsip transaksi (1)').click();
+  await page.locator('details').getByRole('button', { name: 'Pulihkan' }).click();
+  const restore = dialog.getByRole('button', { name: 'Pulihkan', exact: true });
+  await expect(restore).toBeDisabled();
+  await dialog.getByRole('checkbox').check();
+  await restore.click();
+  await expect(archive).toBeVisible();
+  const restored = await snapshot(page);
+  expect(restored.bikes.find(bike => bike.id === 1).status).toBe('disewa');
+  expect(restored.transactions.find(item => item.bikeId === 1)).toEqual(after.archived[0].transaction);
 });

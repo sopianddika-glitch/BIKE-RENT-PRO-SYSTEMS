@@ -55,6 +55,14 @@ test('backup validates, previews, and applies one snapshot after the download st
   await reset.getByRole('button', { name: 'Pulihkan Demo' }).click();
   await expect(page.getByRole('status')).toContainText('Data demo aktif');
   expect((await snapshot(page)).demo).toBe(true);
+  await page.getByRole('button', { name: 'Tinjau versi 1', exact: true }).click();
+  await expect(confirm).toBeDisabled();
+  const recoveryDownload = page.waitForEvent('download');
+  await preview.getByRole('button', { name: 'Unduh Backup Saat Ini' }).click();
+  await recoveryDownload;
+  await confirm.click();
+  await expect(preview).toHaveCount(0);
+  expect(await snapshot(page)).toMatchObject({ revision: 3, demo: false, bikes: backup.bikes, transactions: [] });
 });
 
 test('tab lain menerima pengaturan dan pratinjau reset menolak revisi lama', async ({ page, context }) => {
@@ -180,13 +188,19 @@ test('transaksi manual menerima integer Rupiah dan penekanan ganda hanya menyimp
   await expect(page.getByText(note, { exact: true })).toBeVisible();
   expect((await snapshot(page)).transactions.filter((transaction) => transaction.note === note)).toHaveLength(1);
 
-  const remove = page.getByRole('button', { name: `Hapus transaksi ${note}` });
+  const remove = page.getByRole('button', { name: `Arsipkan transaksi ${note}` });
   await remove.click();
   await expect(page.getByRole('alertdialog').getByRole('button', { name: 'Batal' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(remove).toBeFocused();
   await remove.click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Hapus', exact: true }).click();
-  await expect(page.getByText(note, { exact: true })).toHaveCount(0);
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Arsipkan', exact: true }).click();
+  await expect(remove).toHaveCount(0);
   expect((await snapshot(page)).transactions.some((transaction) => transaction.note === note)).toBe(false);
+  await page.reload();
+  await page.getByText('Arsip transaksi (1)').click();
+  await page.locator('details').getByRole('button', { name: 'Pulihkan' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Pulihkan' }).click();
+  await expect(remove).toBeVisible();
+  expect((await snapshot(page)).archived).toEqual([]);
 });

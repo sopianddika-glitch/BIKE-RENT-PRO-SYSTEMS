@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { parseBackup } from '../src/lib/operations.js';
+import { BACKUP_VERSION, parseBackup } from '../src/lib/operations.js';
 import { authUrl } from '../src/lib/authUrl.js';
 
 const keys = createRemoteJWKSet(new URL(authUrl + '/.well-known/jwks.json'));
@@ -27,9 +27,25 @@ export function operationsApi(sql) {
       return send(401);
     }
     try {
-      const accounts = await sql`SELECT 1 FROM neon_auth."user" WHERE id = ${user} AND "emailVerified" = true`;
+      const accounts = await sql`SELECT email FROM neon_auth."user" WHERE id = ${user} AND "emailVerified" = true`;
       if (!accounts.length) return send(403);
+      const owner = new URL(req.url || '/', 'http://localhost').searchParams.get('staffFor');
+      if (owner !== null) {
+        if (req.method !== 'GET' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(owner)) return send(403);
+        const [row] = await sql`SELECT snapshot FROM bike_operations WHERE user_id = ${owner}`;
+        const view = staffView(row?.snapshot, accounts[0].email);
+        return view ? send(200, view) : send(403);
+      }
       if (req.method === 'GET') {
+        const since = new URL(req.url || '/', 'http://localhost').searchParams.get('since');
+        if (since !== null && /^\d{1,10}$/.test(since)) {
+          const [latest] = await sql`SELECT revision, CASE WHEN revision = ${Number(since)} THEN NULL ELSE snapshot END AS snapshot FROM bike_operations WHERE user_id = ${user}`;
+          if (latest?.revision === Number(since)) {
+            res.statusCode = 204;
+            return res.end();
+          }
+          return send(200, latest ? { ...latest.snapshot, revision: latest.revision } : null);
+        }
         const [row] = await sql`SELECT snapshot, revision FROM bike_operations WHERE user_id = ${user}`;
         return send(200, row ? { ...row.snapshot, revision: row.revision } : null);
       }
@@ -43,9 +59,14 @@ export function operationsApi(sql) {
       let revision, data;
       try {
         const body = JSON.parse(await new Blob(chunks).text());
+        if (body?.schemaVersion !== BACKUP_VERSION) return send(426, { requiredVersion: BACKUP_VERSION });
+        if (!Array.isArray(body.history) || !Array.isArray(body.staff)) return send(400);
         revision = body.revision;
         if (!Number.isSafeInteger(revision) || revision < 0) return send(400);
-        data = JSON.stringify(parseBackup(body));
+        const staff = body.staff ?? [];
+        if (!Array.isArray(staff) || staff.length > 100 || staff.some(email => typeof email !== 'string'
+          || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) return send(400);
+        data = JSON.stringify({ schemaVersion: BACKUP_VERSION, ...parseBackup(body), staff: [...new Set(staff.map(email => email.toLowerCase()))] });
       } catch {
         return send(400);
       }
@@ -59,4 +80,12 @@ export function operationsApi(sql) {
       return send(503);
     }
   };
+}
+
+export function staffView(snapshot, email) {
+  if (!email || !Array.isArray(snapshot?.staff) || !snapshot.staff.includes(email.toLowerCase())) return null;
+  return { role: 'staff', bikes: snapshot.bikes.map(({ id, number, status }) => ({
+    number, status, bookings: (snapshot.reservations ?? []).filter(r => r.bikeId === id)
+      .map(({ startedAt, dueAt }) => ({ startedAt, dueAt })),
+  })) };
 }

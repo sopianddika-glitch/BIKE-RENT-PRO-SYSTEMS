@@ -5,6 +5,15 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig(({ command, mode }) => ({
   base: command === 'serve' && mode === 'development' ? '/' : '/BIKE-RENT-PRO-SYSTEMS/',
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-runtime';
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     {

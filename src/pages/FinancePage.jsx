@@ -1,5 +1,6 @@
+import { isActiveRental } from '../lib/recovery.js';
 import { useCallback, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, CheckCircle2, CircleDollarSign, History, Plus, Save, Trash2, WalletCards } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CheckCircle2, CircleDollarSign, History, Plus, Save, Archive, WalletCards } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import RentalPaymentDialog from '../components/RentalPaymentDialog.jsx';
@@ -12,10 +13,17 @@ import { formatCurrency, formatFullDate } from '../lib/formatters.js';
 
 const fieldClass = 'w-full min-w-0 rounded-md border border-slate-200 px-3 py-2.5 text-sm font-semibold outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-100';
 
-export default function FinancePage({ stats, groups, dateFilter, form, error, onChange, onSubmit, onToggleSettlement, onDelete, onRentalPayment }) {
+export default function FinancePage({ stats, groups, dateFilter, form, error, onChange, onSubmit, onToggleSettlement, onArchive, archived, revision, onRentalPayment }) {
   const [paymentTarget, setPaymentTarget] = useState(null);
   const closePaymentDialog = useCallback(() => setPaymentTarget(null), []);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const openArchive = (transaction, restoring = false) => {
+    setAcknowledged(false);
+    setDeleteError('');
+    setDeleteTarget({ ...transaction, restoring, revision });
+  };
+  const active = isActiveRental(deleteTarget);
   const [deleteError, setDeleteError] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const deleting = useRef(false);
@@ -24,7 +32,7 @@ export default function FinancePage({ stats, groups, dateFilter, form, error, on
     deleting.current = true;
     setDeleteBusy(true);
     try {
-      const result = await onDelete(deleteTarget.id);
+      const result = await onArchive(deleteTarget.id, deleteTarget.restoring, acknowledged, deleteTarget.revision);
       if (result?.error) setDeleteError(result.error);
       else setDeleteTarget(null);
     } finally {
@@ -97,12 +105,21 @@ export default function FinancePage({ stats, groups, dateFilter, form, error, on
 
       {deleteTarget ? (
         <Modal className="max-w-sm p-5" role="alertdialog" aria-labelledby="delete-transaction-title" onClose={() => setDeleteTarget(null)} busy={deleteBusy}>
-          <h2 id="delete-transaction-title" className="text-base font-black">Hapus transaksi?</h2>
+          <h2 id="delete-transaction-title" className="text-base font-black">{deleteTarget.restoring ? 'Pulihkan transaksi?' : 'Pindahkan ke arsip?'}</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">{deleteTarget.note}</p>
+          <p className="mt-2 text-sm">{deleteTarget.restoring
+            ? 'Transaksi dan seluruh pembayarannya akan kembali ke laporan.'
+            : 'Transaksi beserta pembayaran dan perpanjangan akan keluar dari laporan. Anda dapat memulihkannya melalui Arsip transaksi.'}</p>
+          {active && <label className="mt-3 flex items-start gap-3 rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-950">
+            <input className="mt-1" type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />
+            <span>{deleteTarget.restoring
+              ? `Saya memahami rental akan aktif kembali dan unit ${deleteTarget.bikeNumber} akan berstatus Disewa.`
+              : `Saya memastikan unit ${deleteTarget.bikeNumber} sudah tidak digunakan. Rental aktif akan diarsipkan dan unit menjadi Tersedia.`}</span>
+          </label>}
           {deleteError ? <p role="alert" className="mt-3 text-sm font-bold text-rose-700">{deleteError}</p> : null}
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" data-initial-focus disabled={deleteBusy} onClick={() => setDeleteTarget(null)} className="rounded-md bg-slate-100 px-4 py-2 text-xs font-black">Batal</button>
-            <button type="button" disabled={deleteBusy} onClick={confirmDelete} className="rounded-md bg-rose-700 px-4 py-2 text-xs font-black text-white">Hapus</button>
+            <button type="button" disabled={deleteBusy || (active && !acknowledged)} onClick={confirmDelete} className="rounded-md bg-slate-950 px-4 py-2 text-xs font-black text-white disabled:opacity-50">{deleteTarget.restoring ? 'Pulihkan' : 'Arsipkan'}</button>
           </div>
         </Modal>
       ) : null}
@@ -125,6 +142,19 @@ export default function FinancePage({ stats, groups, dateFilter, form, error, on
         <div className="rounded-lg border border-slate-200 bg-white p-3 sm:p-4"><p className="text-xs font-black text-amber-800">Piutang / Belum Dibayar</p><p data-testid="finance-balance" className="mt-1 [overflow-wrap:anywhere] text-lg font-black leading-tight sm:text-2xl">{formatCurrency(stats.balanceDue)}</p><p className="mt-1 text-xs text-slate-500">Saldo kumulatif s.d. {stats.balanceThrough}; hanya rental dengan pembayaran tercatat.</p></div>
       </section>
       <p className="text-xs font-semibold text-slate-600">Charges adalah nilai tagihan, bukan kas diterima. Laba akrual = charges + pendapatan lain − modal − biaya operasional. Setoran adalah kewajiban modal ke bengkel, terpisah dari pembayaran pelanggan.</p>
+      <details className="rounded-lg border border-slate-200 bg-white p-4">
+        <summary className="cursor-pointer text-sm font-bold">Arsip transaksi ({archived.length})</summary>
+        {!archived.length && <p className="mt-2 text-sm text-slate-500">Belum ada transaksi yang diarsipkan.</p>}
+        {archived.map(({ transaction, archivedAt }) => (
+          <div key={transaction.id} className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm">
+            <div className="min-w-0 break-words"><strong>{transaction.note}</strong>
+              <p>{transaction.date} · {formatCurrency(transaction.amount)}</p>
+              <p className="text-xs text-slate-500">Diarsipkan {new Date(archivedAt).toLocaleString('id-ID')}</p>
+            </div>
+            <button type="button" className="rounded-md bg-cyan-50 px-4 py-3 font-bold text-cyan-900" onClick={() => openArchive(transaction, true)}>Pulihkan</button>
+          </div>
+        ))}
+      </details>
       {stats.unknownPaymentRentals ? <p role="status" className="rounded-md bg-amber-50 p-3 text-xs font-bold text-amber-900">{stats.unknownPaymentRentals} rental lama memiliki charge {formatCurrency(stats.unknownPaymentCharges)} dengan pembayaran belum dicatat. Saldo tersebut belum dapat dimasukkan ke piutang terverifikasi.</p> : null}
 
       <div className="grid grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -144,7 +174,7 @@ export default function FinancePage({ stats, groups, dateFilter, form, error, on
                       return (
                         <div key={transaction.id} className="grid grid-cols-1 gap-3 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_auto] md:items-center">
                           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="[overflow-wrap:anywhere] text-sm font-black text-slate-800">{transaction.note}</p><span className={`rounded px-2 py-0.5 text-[11px] font-black uppercase tracking-wide ${transaction.category === 'rental' ? 'bg-cyan-50 text-cyan-700' : 'bg-slate-100 text-slate-500'}`}>{transaction.category === 'rental' ? transaction.rentalCode || 'Penyewaan' : 'Manual'}</span></div><p className="mt-1 text-xs font-semibold text-slate-500">{transaction.customerName ? `Tamu ${transaction.customerName}` : income ? 'Pendapatan lain' : 'Pengeluaran operasional'}{transaction.costAmount ? ` / Modal ${formatCurrency(transaction.costAmount)}` : ''}</p><>{base ? <><RentalPriceBreakdown transaction={rental} /><UnitHistory transaction={rental} /><ExtensionHistory transaction={rental} /><RentalTimingInfo transaction={rental} /></> : null}</></div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end"><p className={`mr-2 text-sm font-black ${income ? 'text-emerald-700' : 'text-rose-700'}`}>{payment || (income && transaction.entryKind === 'manual') ? 'Diterima' : transaction.entryKind === 'adjustment' ? 'Penyesuaian' : income ? 'Charge' : '-'} {formatCurrency(transaction.amount)}</p>{transaction.costAmount ? <button type="button" onClick={() => onToggleSettlement(transaction.sourceTransactionId ?? transaction.id, transaction.extensionId || null, Boolean(transaction.settled))} className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-[11px] font-black ${transaction.settled ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}><CheckCircle2 size={14} /> {transaction.settled ? 'Sudah Disetor' : 'Tandai Disetor'}</button> : null}{base && getRentalFinancials(rental).balanceDue !== 0 ? <button type="button" onClick={() => setPaymentTarget(rental)} aria-label={`Catat pembayaran ${rental.rentalCode || rental.id} ${rental.bikeNumber || ''}`} className="rounded-md bg-cyan-50 px-3 py-2 text-xs font-black text-cyan-800">Catat Pembayaran</button> : null}{(base || transaction.entryKind === 'manual') && <button type="button" onClick={() => { setDeleteError(''); setDeleteTarget(transaction); }} aria-label={`Hapus transaksi ${transaction.note}`} className="min-w-11 rounded-md p-2 text-slate-600 hover:bg-rose-50 hover:text-rose-700"><Trash2 size={15} className="mx-auto" /></button>}</div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end"><p className={`mr-2 text-sm font-black ${income ? 'text-emerald-700' : 'text-rose-700'}`}>{payment || (income && transaction.entryKind === 'manual') ? 'Diterima' : transaction.entryKind === 'adjustment' ? 'Penyesuaian' : income ? 'Charge' : '-'} {formatCurrency(transaction.amount)}</p>{transaction.costAmount ? <button type="button" onClick={() => onToggleSettlement(transaction.sourceTransactionId ?? transaction.id, transaction.extensionId || null, Boolean(transaction.settled))} className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-[11px] font-black ${transaction.settled ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}><CheckCircle2 size={14} /> {transaction.settled ? 'Sudah Disetor' : 'Tandai Disetor'}</button> : null}{base && getRentalFinancials(rental).balanceDue !== 0 ? <button type="button" onClick={() => setPaymentTarget(rental)} aria-label={`Catat pembayaran ${rental.rentalCode || rental.id} ${rental.bikeNumber || ''}`} className="rounded-md bg-cyan-50 px-3 py-2 text-xs font-black text-cyan-800">Catat Pembayaran</button> : null}{(base || transaction.entryKind === 'manual') && <button type="button" onClick={() => openArchive(rental)} aria-label={`Arsipkan transaksi ${transaction.note}`} className="min-w-11 rounded-md p-2 text-slate-600 hover:bg-rose-50 hover:text-rose-700"><Archive size={15} className="mx-auto" /></button>}</div>
                         </div>
                       );
                     })}

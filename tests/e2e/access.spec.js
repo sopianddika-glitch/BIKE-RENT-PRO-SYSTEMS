@@ -85,3 +85,81 @@ test('guest session survives reload and ends without accessing cloud data', asyn
   expect(await page.evaluate(() => sessionStorage.getItem('bike-rent-pro:guest'))).toBeNull();
   expect(requests).toEqual([]);
 });
+
+test('session expiry and unchanged revisions never replay operations',async({page})=>{
+  const user={id:'fixture',name:'Account',email,emailVerified:true};
+  const session={userId:user.id,id:'fixture-session',expiresAt:'2099-01-01T00:00:00Z'};
+  await page.route(authUrl+'/get-session',route=>route.fulfill({json:{user,session}}));
+  await page.route(authUrl+'/token',route=>route.fulfill({json:{token:'fixture'}}));
+  let checks=0;
+  const methods=[];
+  await page.route('**/api/operations**',route=>{
+    methods.push(route.request().method());
+    if(route.request().url().includes('since=4')){
+      checks++;
+      return route.fulfill({status:checks===1?204:401});
+    }
+    return route.fulfill({json:{revision:4,bikes:[],transactions:[],systemSettings:{businessName:'Fixture',defaultDashboardRange:'hari'},rentalRates:{}}});
+  });
+  await page.goto('/');
+  const sync=page.getByRole('button',{name:'Sinkronkan sekarang'});
+  await sync.click({timeout:6000});
+  await expect.poll(()=>checks).toBe(1);
+  await expect(sync).toContainText('Tersinkron');
+  await sync.click();
+  await expect(page.getByRole('button',{name:'Masuk kembali',exact:true})).toContainText('Sesi habis');
+  expect(methods.every(method=>method==='GET')).toBe(true);
+});
+
+test('large guest edit requires backup of the current revision and explicit confirmation',async({page})=>{
+  await page.goto('/#settings');
+  await page.evaluate(()=>sessionStorage.setItem('bike-rent-pro:guest',JSON.stringify({
+    revision:3, bikes:[],transactions:[{id:1,date:'2026-12-01',category:'manual',type:'pendapatan',amount:100,note:'a'.repeat(1100000)}],
+    rentalRates:{},systemSettings:{businessName:'Old'}
+  })));
+  await page.reload();
+  const revision=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('bike-rent-pro:guest')).revision);
+  const tab=name=>page.getByRole('tab',{name}).click();
+  await tab('Bisnis & Workflow');
+  await page.getByLabel('Nama usaha').fill('First');
+  await expect(page.getByText(/Ruang backup otomatis tidak cukup/).first()).toBeVisible();
+  expect(await revision()).toBe(3);
+  await tab('Data & Backup');
+  const pending=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Unduh Backup',exact:true}).click();
+  expect(await (await pending).failure()).toBeNull();
+  await tab('Bisnis & Workflow');
+  page.once('dialog',d=>d.dismiss());
+  await page.getByLabel('Nama usaha').fill('Second');
+  await expect(page.getByText(/Penyimpanan dibatalkan/).first()).toBeVisible();
+  expect(await revision()).toBe(3);
+  page.once('dialog',d=>d.accept());
+  await page.getByLabel('Nama usaha').fill('Third');
+  await expect.poll(revision).toBe(4);
+  await page.getByLabel('Nama usaha').fill('Fourth');
+  await expect(page.getByText(/Ruang backup otomatis tidak cukup/).first()).toBeVisible();
+  expect(await revision()).toBe(4);
+});
+
+test('cloud client sends the complete v8 envelope and stops on an incompatible API',async({page})=>{
+  const user={id:'fixture',name:'Account',email,emailVerified:true};
+  const session={userId:user.id,id:'fixture-session',expiresAt:'2099-01-01T00:00:00Z'};
+  await page.route(authUrl+'/get-session',route=>route.fulfill({json:{user,session}}));
+  await page.route(authUrl+'/token',route=>route.fulfill({json:{token:'fixture'}}));
+  const writes=[];
+  await page.route('**/api/operations**',route=>{
+    if(route.request().method()==='PUT'){
+      writes.push(route.request().postDataJSON());
+      return route.fulfill({status:426,json:{requiredVersion:9}});
+    }
+    return route.fulfill({json:{revision:8,bikes:[],transactions:[],systemSettings:{businessName:'Fixture',defaultDashboardRange:'hari'},rentalRates:{},staff:['staff@example.invalid']}});
+  });
+  await page.goto('/#settings');
+  await page.getByRole('tab',{name:'Bisnis & Workflow'}).click();
+  await page.getByLabel('Nama usaha').fill('New name');
+  await expect(page.getByText(/Versi aplikasi sudah lama/).first()).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({revision:8,schemaVersion:8,archived:[],closings:[],reservations:[],staff:['staff@example.invalid']});
+  expect(writes[0].activity[0].revision).toBe(9);
+  expect(writes[0].history[0].revision).toBe(8);
+});

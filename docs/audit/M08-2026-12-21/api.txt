@@ -1,0 +1,14 @@
+✔ staff can read only status and booking times (1.3778ms)
+✔ deny revoked (0.2022ms)
+✔ deny unverified (0.078ms)
+✔ deny write (0.0745ms)
+✔ deny mismatched (0.0748ms)
+✔ revision check returns 204 only for matching owner revision (0.3248ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 77.9095

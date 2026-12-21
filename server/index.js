@@ -19,6 +19,7 @@ export default {
       end(body) { this.body = body; },
     };
     await api({
+      url: request.url,
       method: request.method,
       headers: Object.fromEntries(request.headers),
       async *[Symbol.asyncIterator]() {

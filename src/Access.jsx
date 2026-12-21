@@ -1,3 +1,4 @@
+import { StaffView } from './pages/Business.jsx';
 import { useEffect, useState } from 'react';
 import { Bike } from 'lucide-react';
 import App from './App.jsx';
@@ -34,9 +35,23 @@ function Panel({ children }) {
   );
 }
 
+function quickLoginFlag(value) {
+  try {
+    if (value === undefined) return localStorage.getItem(quickKey);
+    if (value) localStorage.setItem(quickKey, value);
+    else localStorage.removeItem(quickKey);
+  } catch { return null; }
+}
+
 async function logout() {
-  if (developer) localStorage.removeItem(quickKey);
-  await auth.signOut();
+  if (developer) quickLoginFlag(null);
+  try {
+    const result = await auth.signOut();
+    if (result?.error) throw result.error;
+  } catch {
+    window.alert('Keluar belum berhasil. Periksa koneksi dan coba lagi sebelum meninggalkan perangkat.');
+    return;
+  }
   window.location.replace(import.meta.env.BASE_URL);
 }
 
@@ -58,8 +73,8 @@ function Workspace({ user }) {
       const data = importLocal ? readOperations() : {
         bikes: [], transactions: [], rentalRates: initialRentalRates, systemSettings: initialSystemSettings,
       };
-      if (importLocal && !data.revision && data.demo) throw new Error('Data lokal tidak ditemukan.');
-      setInitial(await requestOperations(user.id, { ...data, revision: 0 }));
+      if (importLocal && data.demo) throw new Error('Data lokal non-demo tidak ditemukan. Gunakan backup untuk memindahkan data demo.');
+      setInitial(await requestOperations(user.id, { ...data, staff: [], revision: 0 }));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -72,6 +87,7 @@ function Workspace({ user }) {
     <Panel>
       <p className="break-all text-sm text-slate-600">{user.email}</p>
       {initial === null ? <>
+        <StaffView user={user} />
         <h1 className="text-xl font-black">Siapkan data rental</h1>
         <p className="text-sm text-slate-600">Impor akan menyalin data rental dari browser ini ke akun di atas. Pastikan akun dan perangkat sesuai.</p>
         <button className={primary} disabled={busy} onClick={() => start(true)}>Impor data browser ke Neon</button>
@@ -121,26 +137,31 @@ export default function Access() {
 function Login({ enterGuest, guestError }) {
   const { data, isPending, error } = auth.useSession();
   const [failed, setFailed] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   useEffect(() => {
     if (!developer || isPending || error) return;
     if (data?.user) {
       if (data.user.email === developer && data.user.emailVerified) {
-        localStorage.setItem(quickKey, 'ready');
+        quickLoginFlag('ready');
         if (new URLSearchParams(location.search).has('developer')) {
           history.replaceState(null, '', location.pathname + location.hash);
         }
-      } else localStorage.removeItem(quickKey);
-    } else if (!location.search && localStorage.getItem(quickKey) === 'ready') {
-      localStorage.removeItem(quickKey);
-      googleLogin(true).catch(() => setFailed(true));
+      } else quickLoginFlag(null);
+    } else if (!location.search && quickLoginFlag() === 'ready') {
+      quickLoginFlag(null);
+      login(true);
     }
   }, [data, isPending, error]);
 
   async function login(quick) {
+    setRedirecting(true);
+    setFailed(false);
     try {
       await googleLogin(quick);
     } catch {
       setFailed(true);
+    } finally {
+      setRedirecting(false);
     }
   }
   if (developer && data?.user && new URLSearchParams(location.search).has('developer') && data.user.email !== developer) {
@@ -152,9 +173,9 @@ function Login({ enterGuest, guestError }) {
   if (data?.user) return <Workspace key={data.user.id} user={data.user} />;
   return (
     <Panel>
-      {developer && <button className={primary} disabled={isPending} onClick={() => login(true)}>Masuk cepat sebagai developer</button>}
+      {developer && <button className={primary} disabled={isPending || redirecting} onClick={() => login(true)}>Masuk cepat sebagai developer</button>}
       <EmailLogin />
-      <button className="w-full rounded-lg border border-slate-300 py-3 text-sm font-bold" disabled={isPending} onClick={() => login(false)}>
+      <button className="w-full rounded-lg border border-slate-300 py-3 text-sm font-bold" disabled={isPending || redirecting} onClick={() => login(false)}>
         {isPending ? 'Memeriksa sesi…' : 'Masuk dengan Google'}
       </button>
       <div className="space-y-2">

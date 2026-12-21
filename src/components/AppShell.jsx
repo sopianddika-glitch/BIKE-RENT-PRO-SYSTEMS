@@ -17,7 +17,9 @@ const navigationItems = [
   { id: 'settings', label: 'Pengaturan', icon: Settings },
 ];
 
-export default function AppShell({ user, logout, activePage, onNavigate, pageTitle, pageSubtitle, notice, systemSettings, storageError, demo, children }) {
+export default function AppShell({ sync, user, logout, activePage, onNavigate, pageTitle, pageSubtitle, notice, systemSettings, storageError, demo, children }) {
+  const syncLabel = !sync.online ? 'Offline' : sync.expired ? 'Sesi habis' : sync.saving ? 'Menyimpan' : sync.checking ? 'Memeriksa' : storageError ? 'Coba lagi' : 'Tersinkron';
+  const lastSync = new Date(sync.lastSync).toLocaleTimeString('id-ID');
   const date = new Date();
   const dateLabel = new Intl.DateTimeFormat('id-ID', {
     weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
@@ -95,7 +97,7 @@ export default function AppShell({ user, logout, activePage, onNavigate, pageTit
       <div className="xl:pl-60">
         <header className="relative z-40 border-b border-slate-200/90 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl xl:sticky xl:top-0">
           <div className="app-header-row mx-auto flex min-h-[68px] w-full max-w-[1500px] items-center gap-3 py-2.5 sm:gap-4">
-            <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-950 text-white shadow-sm shadow-slate-950/10 xl:hidden">
+            <div aria-hidden="true" className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-950 text-white shadow-sm shadow-slate-950/10 xl:hidden">
               <Bike size={21} />
             </div>
             <div className="min-w-0 flex-1">
@@ -107,6 +109,13 @@ export default function AppShell({ user, logout, activePage, onNavigate, pageTit
                 <p className="sr-only truncate text-xs font-semibold text-slate-500 xl:not-sr-only xl:border-l xl:border-slate-200 xl:pl-3">{pageSubtitle}</p>
               </div>
             </div>
+            {user.id !== 'guest' && <button type="button" onClick={sync.expired ? logout : sync.refresh}
+              disabled={sync.saving || sync.checking || !sync.online}
+              aria-label={sync.expired ? 'Masuk kembali' : 'Sinkronkan sekarang'}
+              title={'Terakhir diperiksa ' + lastSync}
+              className={'shrink-0 text-right text-[10px] font-bold ' + (storageError || !sync.online ? 'text-amber-800' : 'text-cyan-800')}>
+              {syncLabel}<span className="block text-slate-500">{lastSync}</span>
+            </button>}
             <button className="text-xs font-bold text-cyan-800" title={user.email} onClick={logout}>Keluar</button>
             <time dateTime={dateValue} className="hidden shrink-0 items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 md:inline-flex">
               <CalendarDays size={15} aria-hidden="true" className="text-cyan-700" />
@@ -123,6 +132,10 @@ export default function AppShell({ user, logout, activePage, onNavigate, pageTit
                 : 'Data demo aktif. Tersimpan di akun ini.')}
             </p>
           ) : null}
+          {activePage !== 'dashboard' && <button type="button" className="mb-2 text-xs font-bold text-cyan-800"
+            onClick={()=>document.getElementById('business')?.scrollIntoView()}>
+            {{ rental: 'Reservasi & pelanggan', fleet: 'Servis & profitabilitas', finance: 'Laporan & rekonsiliasi', settings: 'Pemilik & staf' }[activePage]} ↓
+          </button>}
           {children}
         </main>
       </div>
