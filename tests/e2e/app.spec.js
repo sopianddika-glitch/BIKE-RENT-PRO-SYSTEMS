@@ -62,7 +62,6 @@ test('rate per unit terhubung ke rental dan terpisah dari referensi harga lama',
   await expect(newBikeRow.getByLabel('Status S-008')).toHaveValue('tersedia');
 
   await page.getByRole('button', { name: 'Pengaturan' }).click();
-  await page.getByText('Referensi Harga Lama per Tipe', { exact: true }).click();
   await expect(page.getByRole('row').filter({ hasText: 'Hybrid Bike' })).toContainText('Rp 20.000');
   await page.getByLabel('Modal Hybrid Bike').fill('10000');
   await expect(page.getByRole('row').filter({ hasText: 'Hybrid Bike' })).toContainText('Rp 40.000');
@@ -76,6 +75,30 @@ test('rate per unit terhubung ke rental dan terpisah dari referensi harga lama',
   await expect(page.getByText('Total Rental: Rp 50.000', { exact: true })).toBeVisible();
   await expect(page.getByTestId(/^booking-price-/).getByText('Rp 32.000', { exact: true })).toBeVisible();
   await expect(page.getByText('Rp 18.000', { exact: true })).toBeVisible();
+});
+
+test('pengelolaan tipe armada menambah, mengubah, dan menghapus tipe tanpa unit', async ({ page }) => {
+  await page.getByRole('button', { name: 'Pengaturan' }).click();
+  await expect(page.getByRole('heading', { name: 'Daftar tipe armada' })).toBeVisible();
+
+  await page.getByLabel('Nama tipe').fill('Tandem Bike');
+  await page.getByLabel('Modal referensi').fill('25000');
+  await page.getByLabel('Harga referensi', { exact: true }).fill('60000');
+  await page.getByRole('button', { name: 'Tambah', exact: true }).click();
+
+  const typeRow = page.getByRole('row').filter({ hasText: 'Tandem Bike' });
+  await expect(typeRow).toContainText('Rp 35.000');
+  await page.getByLabel('Harga tamu Tandem Bike').fill('70000');
+  await expect(typeRow).toContainText('Rp 45.000');
+
+  await page.getByLabel('Nama tipe').fill('Tandem Bike');
+  await page.getByRole('button', { name: 'Tambah', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Tipe sepeda sudah tersedia.');
+  await expect(typeRow).toHaveCount(1);
+
+  await page.getByLabel('Nama tipe').fill('');
+  await page.getByLabel('Hapus tipe Tandem Bike').click();
+  await expect(typeRow).toHaveCount(0);
 });
 
 test('pengaturan workflow mengendalikan penomoran dan dashboard secara dinamis', async ({ page }) => {

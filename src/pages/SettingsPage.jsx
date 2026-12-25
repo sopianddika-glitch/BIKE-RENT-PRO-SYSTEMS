@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Bike,
   Building2,
-  ChevronDown,
   Database,
   Download,
   LayoutDashboard,
@@ -163,41 +162,41 @@ export default function SettingsPage({
 
       {activeView === 'pricing' ? (
         <div className="space-y-4">
-          <header className="rounded-lg border border-slate-200 bg-white px-5 py-4 shadow-sm">
-            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-cyan-700">Pengaturan tarif</p>
-            <h2 className="mt-1 text-lg font-black text-slate-950">Harga & Modal</h2>
-            <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">Kelola referensi harga lama, tarif perpanjangan, dan tipe armada baru.</p>
+          <header className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <h2 className="text-base font-black text-slate-950">Harga & Modal</h2>
+            <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">{bikeTypes.length} tipe</span>
           </header>
-          <details className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-black text-slate-950 transition hover:bg-slate-50">
-              <span>Referensi Harga Lama per Tipe</span>
-              <ChevronDown size={17} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
-            </summary>
-            <p className="px-5 py-3 text-xs font-semibold text-slate-600">Untuk rental baru, atur harga dan modal pada masing-masing unit di menu Unit. Angka di bawah adalah referensi historis.</p>
+
+          <form onSubmit={addType} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-3 flex items-center gap-2"><Plus size={17} className="text-cyan-700" /><h3 className="text-sm font-black text-slate-950">Tambah tipe armada</h3></div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+              <div><label htmlFor="rate-type" className="mb-1 block text-xs font-bold text-slate-600">Nama tipe</label><input id="rate-type" value={typeForm.type} onChange={(event) => setTypeForm({ ...typeForm, type: event.target.value })} placeholder="Contoh: Tandem Bike" className="w-full rounded-md border border-slate-200 px-3 py-2.5 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div>
+              <div><label htmlFor="rate-cost" className="mb-1 block text-xs font-bold text-slate-600">Modal referensi</label><input id="rate-cost" type="number" min="0" step="1" value={typeForm.cost} onChange={(event) => setTypeForm({ ...typeForm, cost: event.target.value })} className="w-full rounded-md border border-slate-200 px-3 py-2.5 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div>
+              <div><label htmlFor="rate-price" className="mb-1 block text-xs font-bold text-slate-600">Harga referensi</label><input id="rate-price" type="number" min="0" step="1" value={typeForm.price} onChange={(event) => setTypeForm({ ...typeForm, price: event.target.value })} className="w-full rounded-md border border-slate-200 px-3 py-2.5 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div>
+              <button type="submit" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-black text-white transition hover:bg-cyan-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-100"><Plus size={16} /> Tambah</button>
+            </div>
+            {pricingError ? <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700" role="alert">{pricingError}</p> : null}
+          </form>
+
+          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="bike-type-list-heading">
+            <header className="border-b border-slate-100 px-4 py-3">
+              <h3 id="bike-type-list-heading" className="text-sm font-black text-slate-950">Daftar tipe armada</h3>
+              <p className="mt-0.5 text-xs font-semibold text-slate-500">Harga rental baru diatur pada masing-masing unit.</p>
+            </header>
             <div className="overflow-x-auto">
-              <table role="table" aria-label="Referensi harga lama" className="responsive-table w-full border-collapse text-left">
-                <thead role="rowgroup"><tr role="row" className="border-b border-slate-200 bg-slate-50"><th scope="col" role="columnheader" className="px-5 py-3 text-[11px] font-black uppercase tracking-wide text-slate-500">Tipe Sepeda</th><th scope="col" role="columnheader" className="px-5 py-3 text-[11px] font-black uppercase tracking-wide text-slate-500">Unit</th><th scope="col" role="columnheader" className="px-5 py-3 text-[11px] font-black uppercase tracking-wide text-slate-500">Modal</th><th scope="col" role="columnheader" className="px-5 py-3 text-[11px] font-black uppercase tracking-wide text-slate-500">Harga Tamu</th><th scope="col" role="columnheader" className="px-5 py-3 text-[11px] font-black uppercase tracking-wide text-slate-500">Laba</th><th scope="col" role="columnheader" className="px-5 py-3 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Aksi</th></tr></thead>
+              <table role="table" aria-label="Daftar tipe armada dan harga referensi" className="responsive-table w-full border-collapse text-left">
+                <thead role="rowgroup"><tr role="row" className="border-b border-slate-200 bg-slate-50"><th scope="col" role="columnheader" className="px-4 py-2 text-[11px] font-black uppercase tracking-wide text-slate-500">Tipe Sepeda</th><th scope="col" role="columnheader" className="px-4 py-2 text-[11px] font-black uppercase tracking-wide text-slate-500">Unit</th><th scope="col" role="columnheader" className="px-4 py-2 text-[11px] font-black uppercase tracking-wide text-slate-500">Modal</th><th scope="col" role="columnheader" className="px-4 py-2 text-[11px] font-black uppercase tracking-wide text-slate-500">Harga</th><th scope="col" role="columnheader" className="px-4 py-2 text-[11px] font-black uppercase tracking-wide text-slate-500">Laba</th><th scope="col" role="columnheader" className="px-4 py-2 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Aksi</th></tr></thead>
                 <tbody role="rowgroup" className="divide-y divide-slate-100">{bikeTypes.map((type) => {
                   const rate = getRate(type);
                   const count = bikes.filter((bike) => bike.type === type).length;
                   const profit = rate.price - rate.cost;
-                  return <tr role="row" key={type} className="hover:bg-slate-50"><td role="cell" data-label="Tipe Sepeda" className="px-5 py-4"><p className="text-sm font-black text-slate-900">{type}</p></td><td role="cell" data-label="Unit" className="px-5 py-4"><span className="inline-flex items-center gap-1.5 text-xs font-black text-slate-600"><Bike size={14} /> {count}</span></td><td role="cell" data-label="Modal" className="px-5 py-4"><input type="number" min="0" step="1" value={rate.cost} onChange={(event) => onRateChange(type, 'cost', event.target.value)} aria-label={`Modal ${type}`} className="w-full rounded-md border border-slate-200 px-3 py-2.5 text-sm font-black text-rose-700 outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></td><td role="cell" data-label="Harga Tamu" className="px-5 py-4"><input type="number" min="0" step="1" value={rate.price} onChange={(event) => onRateChange(type, 'price', event.target.value)} aria-label={`Harga tamu ${type}`} className="w-full rounded-md border border-slate-200 px-3 py-2.5 text-sm font-black text-emerald-700 outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></td><td role="cell" data-label="Laba" className="px-5 py-4"><p className={`text-sm font-black ${profit >= 0 ? 'text-cyan-700' : 'text-rose-700'}`}>{formatCurrency(profit)}</p></td><td role="cell" data-label="Aksi" className="px-5 py-4 text-right"><button type="button" onClick={() => removeType(type)} aria-label={`Hapus tipe ${type}`} className="rounded-md p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-700"><Trash2 size={15} /></button></td></tr>;
+                  return <tr role="row" key={type} className="hover:bg-slate-50"><td role="cell" data-label="Tipe Sepeda" className="px-4 py-2"><p className="text-sm font-black text-slate-900">{type}</p></td><td role="cell" data-label="Unit" className="px-4 py-2"><span className="inline-flex items-center gap-1.5 text-xs font-black text-slate-600"><Bike size={14} /> {count}</span></td><td role="cell" data-label="Modal" className="px-4 py-2"><input type="number" min="0" step="1" value={rate.cost} onChange={(event) => onRateChange(type, 'cost', event.target.value)} aria-label={`Modal ${type}`} className="w-full rounded-md border border-slate-200 px-2.5 py-2 text-sm font-black text-rose-700 outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></td><td role="cell" data-label="Harga Tamu" className="px-4 py-2"><input type="number" min="0" step="1" value={rate.price} onChange={(event) => onRateChange(type, 'price', event.target.value)} aria-label={`Harga tamu ${type}`} className="w-full rounded-md border border-slate-200 px-2.5 py-2 text-sm font-black text-emerald-700 outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></td><td role="cell" data-label="Laba" className="px-4 py-2"><p className={`text-sm font-black ${profit >= 0 ? 'text-cyan-700' : 'text-rose-700'}`}>{formatCurrency(profit)}</p></td><td role="cell" data-label="Aksi" className="px-4 py-2 text-right"><button type="button" onClick={() => removeType(type)} aria-label={`Hapus tipe ${type}`} className="rounded-md p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-700"><Trash2 size={15} /></button></td></tr>;
                 })}</tbody>
               </table>
             </div>
-          </details>
+          </section>
 
           <ExtensionRateSettings bikeTypes={bikeTypes} getRate={getRate} onRateChange={onRateChange} />
-          <form onSubmit={addType} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700"><Plus size={18} /></div><div><h2 className="text-sm font-black text-slate-950">Tambah Tipe Armada</h2><p className="mt-1 text-xs font-semibold text-slate-500">Modal dan harga di formulir ini mengisi referensi lama. Atur tarif rental pada masing-masing unit.</p></div></div>
-            <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-              <div><label htmlFor="rate-type" className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-slate-500">Nama tipe</label><input id="rate-type" value={typeForm.type} onChange={(event) => setTypeForm({ ...typeForm, type: event.target.value })} placeholder="Contoh: Tandem Bike" className="w-full rounded-md border border-slate-200 px-3 py-3 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div>
-              <div><label htmlFor="rate-cost" className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-slate-500">Modal</label><input id="rate-cost" type="number" min="0" step="1" value={typeForm.cost} onChange={(event) => setTypeForm({ ...typeForm, cost: event.target.value })} className="w-full rounded-md border border-slate-200 px-3 py-3 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div>
-              <div><label htmlFor="rate-price" className="mb-1.5 block text-[11px] font-black uppercase tracking-wide text-slate-500">Harga tamu</label><input id="rate-price" type="number" min="0" step="1" value={typeForm.price} onChange={(event) => setTypeForm({ ...typeForm, price: event.target.value })} className="w-full rounded-md border border-slate-200 px-3 py-3 text-sm font-bold outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100" /></div>
-              <button type="submit" className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg bg-slate-950 px-5 py-3 text-xs font-black text-white transition hover:bg-cyan-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-100"><Plus size={15} /> Tambah</button>
-            </div>
-            {pricingError ? <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700" role="alert">{pricingError}</p> : null}
-          </form>
         </div>
       ) : null}
 
